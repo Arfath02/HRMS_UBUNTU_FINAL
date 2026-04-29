@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Employee Directory{% endblock %}
+{% block content %}
+<div class="data-card">
+  <div class="data-card-header">
+    <span class="data-card-title">My Team Members</span>
+    <div class="search-wrap" id="directorySearch">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8" />
+        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+      </svg>
+      <input type="text" id="searchInput" class="form-control" placeholder="Search by name, ID, or department…"
+        oninput="filterTable()">
+    </div>
+  </div>
+  <style>
+    #directorySearch {
+      width: 280px;
+    }
+
+    @media (max-width: 600px) {
+      #directorySearch {
+        width: 100%;
+      }
+
+      .data-card-header {
+        flex-direction: column;
+        align-items: stretch;
+      }
+    }
+  </style>
+  <div class="table-responsive">
+    <table class="data-table" id="empTable">
+      <thead>
+        <tr>
+          <th>Emp ID</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Department</th>
+          <th>Designation</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr
+          data-search="{{ (u.name ~ ' ' ~ u.id ~ ' ' ~ u.get('department','') ~ ' ' ~ u.get('designation',''))|lower }}">
+          <td class="col-id">{{ u.id }}</td>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px">
+              <div class="emp-avatar av-{{ u.name[0].lower() if u.name else 'a' }}">
+                {{ u.name[0].upper() if u.name else '?' }}
+              </div>
+              <span style="font-weight:500;color:var(--text-primary)">{{ u.name }}</span>
+            </div>
+          </td>
+          <td class="text-muted">{{ u.email }}</td>
+          <td style="color:var(--text-secondary)">{{ u.get('department','—') }}</td>
+          <td class="text-muted">{{ u.get('designation','—') }}</td>
+          <td>
+            <a href="{{ url_for('view_employee_requests', emp_id=u.id) }}" class="btn btn-secondary btn-sm">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                style="width:14px;height:14px">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              View Requests
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+        {% if not users %}
+        <tr>
+          <td colspan="6" style="text-align: center; padding: 40px; color: var(--text-secondary);">
+            No team members found.
+          </td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>function filterTable() { const q = document.getElementById('searchInput').value.toLowerCase(); document.querySelectorAll('#empTable tbody tr').forEach(r => { r.style.display = r.dataset.search.includes(q) ? '' : 'none' }) }</script>
+{% endblock %}

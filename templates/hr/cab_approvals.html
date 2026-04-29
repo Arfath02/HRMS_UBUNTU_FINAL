@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% set type_labels = {'visa':'Visa','flight':'Flight','insurance':'Insurance','cab':'Cab'} %}
+{% set type_label = type_labels.get(req_type, req_type|title) %}
+{% block title %}{{ type_label }} Approvals{% endblock %}
+{% block content %}
+
+<div class="data-card" style="margin-bottom:16px">
+  <div class="data-card-header"><span class="data-card-title">Pending {{ type_label }} Requests</span></div>
+  {% if items %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>Details</th>
+          <th>Submitted</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td class="col-id">{{ item.employee_id }}</td>
+          <td style="color:var(--text-primary)">
+            {% if req_type=='visa' %}{{ item.type }} · {{ item.country }}
+            {% elif req_type=='flight' %}{{ item.type }} · {{ item.get('origin','?') }} → {{ item.get('destination','?')
+            }} · {{ item.get('date','') }}
+            {% elif req_type=='insurance' %}{{ item.get('coverage_type','—') }} · {{ item.get('dependents',0) }}
+            dependents
+            {% elif req_type=='cab' %}{{ item.get('origin','?') }} → {{ item.get('destination','?') }} · {{
+            item.get('date','') }} {{ item.get('time','') }}
+            {% endif %}
+          </td>
+          <td class="text-muted">{{ item.created_at.strftime('%Y-%m-%d') if item.created_at else '—' }}</td>
+          <td>{% if item.status=='SupervisorApproved' %}<span class="badge badge-blue">Supervisor Approved</span>{% else
+            %}<span class="badge badge-amber">Pending</span>{% endif %}</td>
+          <td>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              {% if req_type=='cab' %}
+              <button class="btn btn-success btn-sm" style="height:32px"
+                onclick="toggleReject('cab-approve-{{ loop.index }}')">Approve</button>
+              <div id="cab-approve-{{ loop.index }}" class="inline-reject">
+                <form method="post" action="{{ url_for('hr_approve', req_type='cab', rid=str(item._id)) }}"
+                  style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap"
+                  onsubmit="syncCustomDriver(event, this)">
+                  <!-- Hidden cab details for WhatsApp message -->
+                  <input type="hidden" class="cab-emp-id" value="{{ item.employee_id }}">
+                  <input type="hidden" class="cab-emp-name" value="{{ item.employee_name or item.employee_id }}">
+                  <input type="hidden" class="cab-origin" value="{{ item.get('origin','?') }}">
+                  <input type="hidden" class="cab-destination" value="{{ item.get('destination','?') }}">
+                  <input type="hidden" class="cab-date" value="{{ item.get('date','') }}">
+                  <input type="hidden" class="cab-time" value="{{ item.get('time','') }}">
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                    {% set d_date = item.get('date','') %}
+                    {% set d_time = item.get('time','') %}
+                    
+                    {% set rahul_key = "Rahul_" ~ d_date ~ "_" ~ d_time %}
+                    {% set rahul_booked = occupancy.get(rahul_key, 0) if occupancy else 0 %}
+                    {% set rahul_left = 4 - rahul_booked %}
+                    
+                    {% set singh_key = "Singh_" ~ d_date ~ "_" ~ d_time %}
+                    {% set singh_booked = occupancy.get(singh_key, 0) if occupancy else 0 %}
+                    {% set singh_left = 4 - singh_booked %}
+
+                    <select id="driver-select-{{ loop.index }}" class="form-control"
+                      style="font-size:12px;padding:5px 12px;width:220px;height:32px"
+                      onchange="onDriverChange(this, '{{ loop.index }}')" required>
+                      <option value="" data-phone="">Select Driver...</option>
+                      <option value="Rahul" data-phone="+962 779960714" {% if rahul_left <= 0 %}disabled style="color:var(--text-muted)"{% endif %}>
+                        Rahul (+962 779960714) - {{ rahul_left }} seats left
+                      </option>
+                      <option value="Singh" data-phone="8765432109" {% if singh_left <= 0 %}disabled style="color:var(--text-muted)"{% endif %}>
+                        Singh (8765432109) - {{ singh_left }} seats left
+                      </option>
+                      <option value="__custom__" data-phone="">Custom Driver...</option>
+                    </select>
+                    <input type="hidden" name="driver_name" id="driver-name-hidden-{{ loop.index }}" value="">
+                    <input type="hidden" name="driver_phone" id="driver-phone-hidden-{{ loop.index }}" value="">
+                    <button type="submit" class="btn btn-success btn-sm" style="height:32px">Confirm</button>
+                  </div>
+                  <div id="custom-driver-{{ loop.index }}" style="display:none;gap:8px;margin-top:6px">
+                    <input type="text" id="custom-name-{{ loop.index }}" class="form-control" placeholder="Driver Name"
+                      style="font-size:12px;padding:5px 10px;width:150px;height:32px">
+                    <input type="text" id="custom-phone-{{ loop.index }}" class="form-control"
+                      placeholder="Phone Number" style="font-size:12px;padding:5px 10px;width:140px;height:32px">
+                  </div>
+                </form>
+              </div>
+              {% else %}
+              <form method="post" action="{{ url_for('hr_approve', req_type=req_type, rid=str(item._id)) }}"
+                style="display:flex;align-items:center">
+                <button type="submit" class="btn btn-success btn-sm" style="height:32px">Approve</button>
+              </form>
+              {% endif %}
+              <button class="btn btn-danger btn-sm" style="height:32px"
+                onclick="toggleReject('rej-{{ loop.index }}')">Reject</button>
+              {% if session.get('role')=='itadmin' %}
+              <form method="post" action="{{ url_for('it_delete_request', req_type=req_type, rid=str(item._id)) }}"
+                style="display:flex;align-items:center">
+                <button type="submit" class="btn btn-secondary btn-sm" style="height:32px"
+                  onclick="return confirm('Delete?')">Delete</button>
+              </form>
+              {% endif %}
+              <button class="btn btn-secondary btn-sm" style="height:32px" data-req='{{ item|tojson|safe }}'
+                onclick='viewRequestGlobalDetails("cab", JSON.parse(this.getAttribute("data-req")))'>View</button>
+            </div>
+            <div id="rej-{{ loop.index }}" class="inline-reject">
+              <form method="post" action="{{ url_for('hr_reject', req_type=req_type, rid=str(item._id)) }}"
+                style="display:flex;gap:6px;width:100%">
+                <input type="text" name="rejection_reason" class="form-control" placeholder="Rejection reason…"
+                  style="font-size:12px;padding:5px 10px">
+                <button type="submit" class="btn btn-danger btn-sm">Confirm</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p>No pending {{ type_label|lower }} requests.</p>
+  </div>
+  {% endif %}
+</div>
+
+{% if history %}
+<div class="data-card">
+  <div class="data-card-header"><span class="data-card-title">{{ type_label }} History</span></div>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>Details</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in history %}
+        <tr>
+          <td class="col-id">{{ item.employee_id }}</td>
+          <td style="color:var(--text-secondary)">
+            {% if req_type=='visa' %}{{ item.type }} · {{ item.country }}
+            {% elif req_type=='flight' %}{{ item.type }} · {{ item.get('origin','?') }} → {{ item.get('destination','?')
+            }}
+            {% elif req_type=='insurance' %}{{ item.get('coverage_type','—') }}
+            {% elif req_type=='cab' %}{{ item.get('origin','?') }} → {{ item.get('destination','?') }}
+            {% endif %}
+          </td>
+          <td>{% if item.status=='Approved' %}<span class="badge badge-green">Approved</span>{% elif
+            item.status=='Rejected' %}<span class="badge badge-red">Rejected</span>{% else %}<span
+              class="badge badge-gray">{{ item.status }}</span>{% endif %}</td>
+          <td>
+            <button class="btn btn-secondary btn-sm" data-req='{{ item|tojson|safe }}'
+              onclick='viewRequestGlobalDetails("cab", JSON.parse(this.getAttribute("data-req")))'>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                style="width:14px;height:14px">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              View
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% endblock %}
+
+  {% block extra_js %}
+  <script>
+    function onDriverChange(select, idx) {
+      const customDiv = document.getElementById('custom-driver-' + idx);
+      const nameHidden = document.getElementById('driver-name-hidden-' + idx);
+      const phoneHidden = document.getElementById('driver-phone-hidden-' + idx);
+
+      if (select.value === '__custom__') {
+        customDiv.style.display = 'flex';
+        nameHidden.value = '';
+        phoneHidden.value = '';
+      } else {
+        customDiv.style.display = 'none';
+        nameHidden.value = select.value;
+        phoneHidden.value = select.options[select.selectedIndex].dataset.phone || '';
+      }
+    }
+
+    function syncCustomDriver(event, form) {
+      event.preventDefault(); // Stop immediate submission
+
+      const select = form.querySelector('select[id^="driver-select-"]');
+      if (!select) {
+        form.submit();
+        return;
+      }
+      const idx = select.id.replace('driver-select-', '');
+
+      let driverName = '';
+      let driverPhone = '';
+
+      if (select.value === '__custom__') {
+        driverName = document.getElementById('custom-name-' + idx).value.trim();
+        driverPhone = document.getElementById('custom-phone-' + idx).value.trim();
+        if (!driverName) {
+          alert('Please enter a driver name.');
+          return;
+        }
+        document.getElementById('driver-name-hidden-' + idx).value = driverName;
+        document.getElementById('driver-phone-hidden-' + idx).value = driverPhone;
+      } else if (!select.value) {
+        alert('Please select a driver.');
+        return;
+      } else {
+        driverName = select.value;
+        driverPhone = select.options[select.selectedIndex].dataset.phone || '';
+        document.getElementById('driver-name-hidden-' + idx).value = driverName;
+        document.getElementById('driver-phone-hidden-' + idx).value = driverPhone;
+      }
+
+      // Build WhatsApp message from hidden cab details
+      const empId = form.querySelector('.cab-emp-id')?.value || '?';
+      const empName = form.querySelector('.cab-emp-name')?.value || '?';
+      const origin = form.querySelector('.cab-origin')?.value || '?';
+      const destination = form.querySelector('.cab-destination')?.value || '?';
+      const date = form.querySelector('.cab-date')?.value || '';
+      const time = form.querySelector('.cab-time')?.value || '';
+
+      if (driverPhone) {
+        // Strip all non-digit characters (spaces, +, dashes, etc.)
+        let phone = driverPhone.replace(/\D/g, '');
+
+        const message = encodeURIComponent(
+          `Hello ${driverName},\nYou have been assigned a cab request.\n\n👤 Passenger: ${empName} (ID: ${empId})\n💺 Seats Allocated: 1\n🚗 Route: ${origin} → ${destination}\n📅 Date: ${date}\n⏰ Time: ${time}\n\nPlease be ready on time. Thank you!`
+        );
+
+        // Open WhatsApp in new tab
+        window.open(`https://wa.me/${phone}?text=${message}`, '_blank');
+      }
+
+      // Submit form in background via fetch so page doesn't redirect
+      const submitBtn = form.querySelector('button[type="submit"]');
+      if (submitBtn) {
+          const originalText = submitBtn.textContent;
+          submitBtn.textContent = 'Approving...';
+          submitBtn.disabled = true;
+      }
+
+      fetch(form.action, {
+        method: form.method || 'POST',
+        body: new FormData(form),
+        redirect: 'follow'
+      }).then(() => {
+        // Find the parent row and update UI dynamically
+        const row = form.closest('tr');
+        if (row) {
+          const actionsDiv = row.querySelector('div[style*="display:flex"]');
+          if (actionsDiv) {
+             actionsDiv.innerHTML = '<span class="badge badge-green">Approved via WhatsApp</span>';
+          }
+          const statusCol = row.cells[3]; // The status column is usually index 3
+          if (statusCol) {
+              statusCol.innerHTML = '<span class="badge badge-green">Approved</span>';
+          }
+          const rejectForm = document.getElementById('cab-approve-' + idx);
+          if (rejectForm) rejectForm.style.display = 'none';
+        }
+
+        // Dynamically reduce remaining seats for this driver at this time on the rest of the page!
+        document.querySelectorAll('select[id^="driver-select-"]').forEach(sel => {
+           const thisForm = sel.closest('form');
+           if (thisForm) {
+               const rDate = thisForm.querySelector('.cab-date')?.value || '';
+               const rTime = thisForm.querySelector('.cab-time')?.value || '';
+               if (rDate === date && rTime === time) {
+                   Array.from(sel.options).forEach(opt => {
+                       if (opt.value === driverName) {
+                           const match = opt.text.match(/(\d+) seats left/);
+                           if (match) {
+                               let seatsLeft = parseInt(match[1], 10) - 1;
+                               opt.text = opt.text.replace(/\d+ seats left/, seatsLeft + ' seats left');
+                               if (seatsLeft <= 0) {
+                                   opt.disabled = true;
+                                   opt.style.color = 'var(--text-muted)';
+                               }
+                           }
+                       }
+                   });
+               }
+           }
+        });
+
+      }).catch((e) => {
+        console.error("Error approving request:", e);
+        if (submitBtn) {
+            submitBtn.textContent = 'Failed';
+        }
+      });
+    }
+  </script>
+  {% endblock %}

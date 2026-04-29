@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% block title %}My Approvals{% endblock %}
+
+{% macro status_badge(status) %}
+{% if status == 'Approved' %}<span class="badge badge-green">Approved</span>
+{% elif status == 'Rejected' %}<span class="badge badge-red">Rejected</span>
+{% elif status == 'SupervisorApproved' %}<span class="badge badge-blue">Forwarded to HR</span>
+{% elif status == 'Cancelled' %}<span class="badge badge-gray">Cancelled</span>
+{% else %}<span class="badge badge-amber">Pending</span>{% endif %}
+{% endmacro %}
+
+{% block extra_head %}
+<style>
+  .approval-tabs {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  .approval-tab {
+    padding: 10px 20px;
+    background: #fff;
+    border: 1px solid var(--border-2);
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.25s;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .approval-tab:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .approval-tab.active {
+    background: var(--accent);
+    color: #fff !important;
+    border-color: var(--accent);
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+  }
+
+  /* Light mode adjustments if needed */
+  [data-theme="light"] .approval-tab {
+    background: #fff;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set categories = [
+('leave','Leave Approvals',pending_data.leave,history_data.leave),
+('visa','Visa Approvals',pending_data.visa,history_data.visa),
+('flight','Flight Approvals',pending_data.flight,history_data.flight),
+('insurance','Insurance Approvals',pending_data.insurance,history_data.insurance),
+('cab','Cab Approvals',pending_data.cab,history_data.cab),
+('resignation','Resignation Approvals',pending_data.resignation,history_data.resignation)
+] %}
+
+<div class="approval-tabs">
+  {% for key, label, pending, history in categories %}
+  <div class="approval-tab" onclick="showTab('{{ key }}',this)" data-has-pending="{{ 'true' if pending|length > 0 else 'false' }}">
+    {{ label }}
+    {% if pending|length > 0 %}
+    <span style="opacity:0.9; margin-left:2px">({{ pending|length }})</span>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+{% for key, label, pending, history in categories %}
+<div id="section-{{ key }}" class="tab-section" style="display:none;">
+
+  <div class="data-card" style="margin-bottom:16px">
+    <div class="data-card-header">
+      <span class="data-card-title">Pending {{ label }} Requests</span>
+    </div>
+    {% if pending %}
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Employee</th>
+            <th>Balance</th>
+            <th>Details</th>
+            <th>Submitted</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in pending %}
+          <tr>
+            <td class="col-id">
+              <div style="font-weight:600">{{ item.employee_name or item.employee_id }}</div>
+              <div style="font-size:11px;color:var(--text-muted)">{{ item.employee_id }}</div>
+            </td>
+            <td>
+              {% if key == 'leave' %}
+              <span class="badge badge-blue">{{ item.current_balance or '—' }}</span>
+              {% else %}
+              <span class="text-muted">—</span>
+              {% endif %}
+            </td>
+            <td style="color:var(--text-primary)">
+              {% if key=='leave' %}{{ item.type }} · {{ item.from_date }} → {{ item.to_date }} ({{ item.days }}d)
+              {% elif key=='visa' %}{{ item.type }} · {{ item.country }}
+              {% elif key=='flight' %}{{ item.type }} · {{ item.get('origin','?') }} → {{ item.get('destination','?') }}
+              {% elif key=='insurance' %}{{ item.get('coverage_type','—') }} · {{ item.get('dependents',0) }} dep.
+              {% elif key=='cab' %}{{ item.get('origin','?') }} → {{ item.get('destination','?') }} · {{
+              item.get('date','') }}
+              {% elif key=='resignation' %}Last Day: {{ item.date }} · Notice: {{ item.duration_days }} days
+              {% endif %}
+            </td>
+            <td class="text-muted">{{ item.created_at.strftime('%Y-%m-%d') if item.created_at else '—' }}</td>
+            <td>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <form method="post" action="{{ url_for('supervisor_approve', req_type=key, rid=str(item._id)) }}"
+                  style="display:flex;gap:8px;align-items:center">
+                  {% if key == 'resignation' %}
+                  <input type="date" name="new_date" value="{{ item.date }}" class="form-control"
+                    style="width:120px;height:32px;font-size:12px;padding:2px 8px;margin:0" title="Last Working Date">
+                  {% endif %}
+                  <button type="submit" class="btn btn-success btn-sm" style="height:32px">Approve</button>
+                </form>
+                <button class="btn btn-danger btn-sm" style="height:32px"
+                  onclick="toggleReject('rej-{{ key }}-{{ loop.index }}')">Reject</button>
+                <button class="btn btn-secondary btn-sm" style="height:32px"
+                  data-req='{{ item|tojson|safe }}' onclick="viewRequestGlobalDetails('{{ key }}', JSON.parse(this.getAttribute('data-req')))">View</button>
+              </div>
+              <div id="rej-{{ key }}-{{ loop.index }}" class="inline-reject">
+                <form method="post" action="{{ url_for('supervisor_reject', req_type=key, rid=str(item._id)) }}"
+                  style="display:flex;gap:8px;width:100%;align-items:center">
+                  <input type="text" name="rejection_reason" class="form-control" placeholder="Reason for rejection…"
+                    style="font-size:12px;padding:5px 12px;height:32px">
+                  <button type="submit" class="btn btn-danger btn-sm" style="height:32px">Confirm</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <p>No pending {{ label|lower }} requests.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="data-card">
+    <div class="data-card-header"><span class="data-card-title">{{ label }} History</span></div>
+    {% if history %}
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Employee</th>
+            <th>Balance</th>
+            <th>Details</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in history %}
+          <tr>
+            <td class="col-id">
+              <div style="font-weight:600">{{ item.employee_name or item.employee_id }}</div>
+              <div style="font-size:11px;color:var(--text-muted)">{{ item.employee_id }}</div>
+            </td>
+            <td>
+              {% if key == 'leave' %}
+              <span class="badge badge-blue">{{ item.current_balance or '—' }}</span>
+              {% else %}
+              <span class="text-muted">—</span>
+              {% endif %}
+            </td>
+            <td style="color:var(--text-secondary)">
+              {% if key=='leave' %}{{ item.type }} · {{ item.from_date }} → {{ item.to_date }}
+              {% elif key=='visa' %}{{ item.type }} · {{ item.country }}
+              {% elif key=='flight' %}{{ item.type }} · {{ item.get('origin','?') }} → {{ item.get('destination','?') }}
+              {% elif key=='insurance' %}{{ item.get('coverage_type','—') }}
+              {% elif key=='cab' %}{{ item.get('origin','?') }} → {{ item.get('destination','?') }}
+              {% elif key=='resignation' %}Last Day: {{ item.date }} · Notice: {{ item.duration_days }} days
+              {% endif %}
+            </td>
+            <td>{{ status_badge(item.status) }}</td>
+            <td>
+              <button class="btn btn-secondary btn-sm"
+                data-req='{{ item|tojson|safe }}' onclick="viewRequestGlobalDetails('{{ key }}', JSON.parse(this.getAttribute('data-req')))">View</button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <p>No history yet.</p>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endfor %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function showTab(key, el) {
+    document.querySelectorAll('.tab-section').forEach(s => s.style.display = 'none');
+    document.querySelectorAll('.approval-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('section-' + key).style.display = 'block';
+    el.classList.add('active');
+  }
+  function toggleReject(id) {
+    const el = document.getElementById(id);
+    if (el.style.display === 'flex') { el.style.display = 'none'; }
+    else { el.style.display = 'flex'; el.classList.add('open'); }
+  }
+
+  // Automatically select the first tab with pending requests
+  document.addEventListener('DOMContentLoaded', () => {
+    const tabs = document.querySelectorAll('.approval-tab');
+    let found = false;
+    for (let tab of tabs) {
+      if (tab.getAttribute('data-has-pending') === 'true') {
+        tab.click();
+        found = true;
+        break;
+      }
+    }
+    // If no tab has pending requests, default to the first tab (e.g. Visa)
+    // Avoid Leave based on your hidden modules logic if it's the 1st
+    if (!found && tabs.length > 0) {
+      let fallback = tabs[1] || tabs[0]; // Usually 2nd tab is Visa, 1st is Leave
+      if (fallback) fallback.click();
+    }
+  });
+</script>
+{% endblock %}

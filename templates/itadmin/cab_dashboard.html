@@ -1,0 +1,478 @@
+{% extends "base.html" %}
+{% block title %}Cab Analytics Dashboard{% endblock %}
+
+{% block sub_nav_tabs %}
+<div class="tab-bar">
+  <div class="container">
+    <a href="{{ url_for('it_dashboard') }}" class="tab-item">Dashboard</a>
+    <a href="{{ url_for('it_employees') }}" class="tab-item">Employee Management</a>
+    <a href="{{ url_for('it_cab_dashboard') }}" class="tab-item active">Cab Dashboard</a>
+  </div>
+</div>
+{% endblock sub_nav_tabs %}
+
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<div class="report-layout" style="display: flex; gap: 24px; align-items: flex-start;">
+    <!-- Sidebar Filters -->
+    <div class="report-sidebar" style="width: 300px; flex-shrink: 0; position: sticky; top: 20px;">
+        <div class="data-card" style="padding: 0;">
+            <div class="data-card-header">
+                <span class="data-card-title">Filter Analytics</span>
+            </div>
+            <div style="padding: 20px; display: flex; flex-direction: column; gap: 20px;">
+                <div class="form-group">
+                    <label class="form-label">Date Range</label>
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                        <input type="date" id="filter-from" class="form-control" onchange="applyFilters()">
+                        <input type="date" id="filter-to" class="form-control" onchange="applyFilters()">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Origin (From)</label>
+                    <select id="filter-origin" class="form-control" onchange="applyFilters()">
+                        <option value="">All Locations</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Destination (To)</label>
+                    <select id="filter-dest" class="form-control" onchange="applyFilters()">
+                        <option value="">All Locations</option>
+                    </select>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="resetFilters()" style="width: 100%;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px; height:14px; margin-right:8px;"><path d="M23 4v6h-6M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                    Reset All Filters
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="report-main" style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 24px;">
+        <!-- Top Stats Row -->
+        <div class="stat-row" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;">
+            <div class="stat-card blue">
+                <div class="stat-header">
+                    <div class="stat-icon-box">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+                    </div>
+                    <div class="stat-label">Total Bookings</div>
+                </div>
+                <div class="stat-value" id="stat-total">-</div>
+                <div class="stat-meta">[Filtered period]</div>
+            </div>
+            <div class="stat-card purple">
+                <div class="stat-header">
+                    <div class="stat-icon-box">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                    </div>
+                    <div class="stat-label">Unique Routes</div>
+                </div>
+                <div class="stat-value" id="stat-routes">-</div>
+                <div class="stat-meta">[Active destinations]</div>
+            </div>
+            <div class="stat-card green">
+                <div class="stat-header">
+                    <div class="stat-icon-box">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                    </div>
+                    <div class="stat-label">Valid Records</div>
+                </div>
+                <div class="stat-value" id="stat-valid">100%</div>
+                <div class="stat-meta">[No conflicts found]</div>
+            </div>
+        </div>
+
+        <!-- Breadcrumbs -->
+        <div id="dashboard-nav" style="display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 0 4px;">
+            <span class="nav-crumb active" onclick="resetDashboard()">All Months</span>
+            <span class="nav-sep" style="display:none;">/</span>
+            <span id="nav-month" class="nav-crumb" style="display:none;" onclick="drillToMonth(currentState.month)">Month</span>
+            <span class="nav-sep2" style="display:none;">/</span>
+            <span id="nav-location" class="nav-crumb" style="display:none;" onclick="drillToLocation(currentState.location)">Location</span>
+            <span class="nav-sep3" style="display:none;">/</span>
+            <span id="nav-gender" class="nav-crumb" style="display:none;">Gender</span>
+        </div>
+
+        <!-- Chart Card -->
+        <div class="data-card">
+            <div class="data-card-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="data-card-title" id="chart-title">Monthly Cab Bookings</span>
+                <button id="back-btn" class="btn btn-secondary btn-sm" style="display: none;" onclick="goBack()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px; height:14px; margin-right:6px;"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                    Back
+                </button>
+            </div>
+            <div style="padding: 24px; min-height: 450px; position: relative;">
+                <canvas id="drillDownChart"></canvas>
+                <div id="chart-loader" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.9); display: flex; align-items: center; justify-content: center; z-index: 10; flex-direction: column; gap: 15px;">
+                    <div class="spinner-large" id="spinner"></div>
+                    <div id="loader-text" style="color: var(--text-secondary); font-weight: 500;">Loading analytics data...</div>
+                    <button id="retry-btn" class="btn btn-primary btn-sm" style="display: none;" onclick="location.reload()">Retry Connection</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Summary Charts Section (Matches IT Dashboard style) -->
+        <div class="data-card" style="padding:24px; margin-bottom:0">
+            <h3 style="margin-top:0; margin-bottom:20px; font-size:16px; color:var(--text-primary); font-weight:600">Cab Requests vs Approvals (Trend)</h3>
+            <div style="height:300px; width:100%">
+                <canvas id="trendChart"></canvas>
+            </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap:24px;">
+            <div class="data-card" style="padding:24px">
+                <h3 style="margin-top:0; margin-bottom:20px; font-size:16px; color:var(--text-primary); font-weight:600">Monthly Volume</h3>
+                <div style="height:250px; width:100%">
+                    <canvas id="volumeChart"></canvas>
+                </div>
+            </div>
+            <div class="data-card" style="padding:24px">
+                <h3 style="margin-top:0; margin-bottom:20px; font-size:16px; color:var(--text-primary); font-weight:600">Route Distribution</h3>
+                <div style="height:250px; width:100%; display:flex; justify-content:center">
+                    <canvas id="routeDistChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Details Card -->
+        <div id="details-card" class="data-card" style="display: none; animation: slideUp 0.4s ease;">
+            <div class="data-card-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="data-card-title" id="details-title">Employee Details</span>
+                <div class="search-wrap" style="width: 250px;">
+                    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" id="detailSearch" class="form-control form-control-sm" placeholder="Search employees..." oninput="filterDetails()">
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="data-table" id="detailsTable">
+                    <thead>
+                        <tr>
+                            <th>Employee</th>
+                            <th>Gender</th>
+                            <th>Route</th>
+                            <th>Date & Time</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let rawStatsData = null; // Original data from API
+let filteredData = null; // Data after applying sidebar filters
+let chart = null;
+let currentState = { level: 0, month: null, location: null, gender: null };
+
+document.addEventListener('DOMContentLoaded', async () => {
+    await loadData();
+    populateFilters();
+    applyFilters();
+});
+
+async function loadData() {
+    try {
+        const res = await fetch('/it/api/cab-stats');
+        if (!res.ok) throw new Error(`Server responded with ${res.status}`);
+        const data = await res.json();
+        rawStatsData = data.monthly;
+        if (data.summary) {
+            renderSummaryCharts(data.summary);
+        } else {
+            console.warn("Summary data not found. Please restart the server.");
+            document.querySelectorAll('canvas').forEach(c => {
+                if (c.id !== 'drillDownChart') {
+                    c.parentElement.innerHTML = '<div style="display:flex; align-items:center; justify-content:center; height:100%; color:#ef4444; font-weight:600; text-align:center; padding:20px;">Server Restart Required<br><small style="color:var(--text-muted); font-weight:400">Please restart the terminal to enable these charts</small></div>';
+                }
+            });
+        }
+        document.getElementById('chart-loader').style.display = 'none';
+    } catch (err) {
+        document.getElementById('spinner').style.display = 'none';
+        document.getElementById('loader-text').innerHTML = `<span style="color:#ef4444">Error: ${err.message}</span><br><small>Make sure the server is running and you are logged in as admin.</small>`;
+        document.getElementById('retry-btn').style.display = 'block';
+    }
+}
+
+function populateFilters() {
+    const origins = new Set();
+    const dests = new Set();
+    
+    Object.values(rawStatsData).forEach(m => {
+        Object.keys(m.locations).forEach(loc => {
+            dests.add(loc);
+            m.locations[loc].employees.forEach(e => origins.add(e.origin));
+        });
+    });
+
+    const originSelect = document.getElementById('filter-origin');
+    const destSelect = document.getElementById('filter-dest');
+
+    Array.from(origins).sort().forEach(o => {
+        const opt = document.createElement('option');
+        opt.value = o; opt.innerText = o;
+        originSelect.appendChild(opt);
+    });
+
+    Array.from(dests).sort().forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d; opt.innerText = d;
+        destSelect.appendChild(opt);
+    });
+}
+
+function applyFilters() {
+    const from = document.getElementById('filter-from').value;
+    const to = document.getElementById('filter-to').value;
+    const origin = document.getElementById('filter-origin').value;
+    const dest = document.getElementById('filter-dest').value;
+
+    filteredData = JSON.parse(JSON.stringify(rawStatsData)); // Deep copy
+
+    let globalTotal = 0;
+    let globalRoutes = new Set();
+
+    Object.keys(filteredData).forEach(mKey => {
+        const month = filteredData[mKey];
+        Object.keys(month.locations).forEach(lKey => {
+            const loc = month.locations[lKey];
+            
+            // Filter employees list
+            loc.employees = loc.employees.filter(e => {
+                const eDate = e.date;
+                const matchDate = (!from || eDate >= from) && (!to || eDate <= to);
+                const matchOrigin = !origin || e.origin === origin;
+                const matchDest = !dest || e.destination === dest;
+                return matchDate && matchOrigin && matchDest;
+            });
+
+            // Re-calculate location totals and gender split
+            loc.total = loc.employees.length;
+            loc.gender = { Male: 0, Female: 0 };
+            loc.employees.forEach(e => {
+                loc.gender[e.gender]++;
+                globalRoutes.add(`${e.origin} → ${e.destination}`);
+            });
+
+            if (loc.total === 0) delete month.locations[lKey];
+            else globalTotal += loc.total;
+        });
+        
+        month.total = Object.values(month.locations).reduce((acc, l) => acc + l.total, 0);
+        if (month.total === 0) delete filteredData[mKey];
+    });
+
+    document.getElementById('stat-total').innerText = globalTotal;
+    document.getElementById('stat-routes').innerText = globalRoutes.size;
+    
+    // Refresh current view
+    if (currentState.level === 0) renderLevel0();
+    else if (currentState.level === 1) drillToMonth(currentState.month);
+    else if (currentState.level === 2) drillToLocation(currentState.location);
+    else if (currentState.level === 3) showDetails(currentState.gender);
+}
+
+function resetFilters() {
+    document.getElementById('filter-from').value = '';
+    document.getElementById('filter-to').value = '';
+    document.getElementById('filter-origin').value = '';
+    document.getElementById('filter-dest').value = '';
+    applyFilters();
+}
+
+function renderSummaryCharts(sum) {
+    console.log("Rendering summary charts with data:", sum);
+    if (!sum || !sum.months || sum.months.length === 0) {
+        console.warn("No summary data to display.");
+        document.querySelectorAll('canvas').forEach(c => {
+            if (c.id !== 'drillDownChart') {
+                const parent = c.parentElement;
+                parent.innerHTML = '<div style="display:flex; align-items:center; justify-content:center; height:100%; color:var(--text-muted)">No data available for this period</div>';
+            }
+        });
+        return;
+    }
+    
+    // 1. Trend Chart (Line)
+    const trendCtx = document.getElementById('trendChart');
+    if (trendCtx) {
+        if (Chart.getChart("trendChart")) Chart.getChart("trendChart").destroy();
+        new Chart(trendCtx.getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: sum.months,
+                datasets: [
+                    { label: 'Requests', data: sum.requests, borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.1)', fill: true, tension: 0.4 },
+                    { label: 'Approvals', data: sum.approvals, borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.1)', fill: true, tension: 0.4 }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } }, scales: { y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { stepSize: 1 } } } }
+        });
+    }
+
+    // 2. Volume Chart (Bar)
+    const volumeCtx = document.getElementById('volumeChart');
+    if (volumeCtx) {
+        if (Chart.getChart("volumeChart")) Chart.getChart("volumeChart").destroy();
+        new Chart(volumeCtx.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: sum.months,
+                datasets: [{ label: 'Total Volume', data: sum.requests, backgroundColor: '#8b5cf6', borderRadius: 6 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { stepSize: 1 } } } }
+        });
+    }
+
+    // 3. Route Distribution (Donut)
+    const routeCtx = document.getElementById('routeDistChart');
+    const routeLabels = Object.keys(sum.routes || {});
+    if (routeCtx && routeLabels.length > 0) {
+        if (Chart.getChart("routeDistChart")) Chart.getChart("routeDistChart").destroy();
+        const routeCounts = routeLabels.map(l => sum.routes[l]);
+        new Chart(routeCtx.getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: routeLabels,
+                datasets: [{ data: routeCounts, backgroundColor: ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444'], borderWidth: 4, borderColor: '#fff' }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 20 } } } }
+        });
+    } else if (routeCtx) {
+        routeCtx.parentElement.innerHTML = '<div style="display:flex; align-items:center; justify-content:center; height:100%; color:var(--text-muted)">No routes recorded</div>';
+    }
+}
+
+function resetDashboard() {
+    currentState = { level: 0, month: null, location: null, gender: null };
+    updateNav();
+    renderLevel0();
+}
+
+function updateNav() {
+    const elements = {
+        month: document.getElementById('nav-month'),
+        loc: document.getElementById('nav-location'),
+        gen: document.getElementById('nav-gender'),
+        sep1: document.querySelector('.nav-sep'),
+        sep2: document.querySelector('.nav-sep2'),
+        sep3: document.querySelector('.nav-sep3'),
+        back: document.getElementById('back-btn')
+    };
+
+    elements.month.style.display = currentState.level >= 1 ? '' : 'none';
+    elements.sep1.style.display = currentState.level >= 1 ? '' : 'none';
+    if (currentState.month) elements.month.innerText = currentState.month;
+
+    elements.loc.style.display = currentState.level >= 2 ? '' : 'none';
+    elements.sep2.style.display = currentState.level >= 2 ? '' : 'none';
+    if (currentState.location) elements.loc.innerText = currentState.location;
+
+    elements.gen.style.display = currentState.level >= 3 ? '' : 'none';
+    elements.sep3.style.display = currentState.level >= 3 ? '' : 'none';
+    if (currentState.gender) elements.gen.innerText = currentState.gender;
+
+    elements.back.style.display = currentState.level > 0 ? '' : 'none';
+    document.getElementById('details-card').style.display = currentState.level === 3 ? '' : 'none';
+    
+    document.querySelectorAll('.nav-crumb').forEach(c => c.classList.remove('active'));
+    if (currentState.level === 0) document.querySelector('.nav-crumb').classList.add('active');
+    else if (currentState.level === 1) elements.month.classList.add('active');
+    else if (currentState.level === 2) elements.loc.classList.add('active');
+}
+
+function goBack() {
+    if (currentState.level === 1) resetDashboard();
+    else if (currentState.level === 2) drillToMonth(currentState.month);
+    else if (currentState.level === 3) drillToLocation(currentState.location);
+}
+
+function renderLevel0() {
+    const labels = Object.keys(filteredData);
+    const counts = labels.map(l => filteredData[l].total);
+    updateChart('Monthly Cab Bookings', 'bar', labels, [{
+        label: 'Bookings', data: counts, backgroundColor: '#3b82f6', borderRadius: 8, barThickness: 40
+    }]);
+}
+
+function drillToMonth(month) {
+    if (!filteredData[month]) return resetDashboard();
+    currentState.level = 1; currentState.month = month; updateNav();
+    const monthData = filteredData[month].locations;
+    const labels = Object.keys(monthData);
+    const counts = labels.map(l => monthData[l].total);
+    updateChart(`Destinations for ${month}`, 'bar', labels, [{
+        label: 'Bookings', data: counts, backgroundColor: '#10b981', borderRadius: 8, barThickness: 40
+    }]);
+}
+
+function drillToLocation(loc) {
+    currentState.level = 2; currentState.location = loc; updateNav();
+    const locData = filteredData[currentState.month].locations[loc].gender;
+    updateChart(`Gender Distribution in ${loc}`, 'doughnut', ['Male', 'Female'], [{
+        data: [locData.Male, locData.Female], backgroundColor: ['#3b82f6', '#ec4899'], borderWidth: 4, borderColor: '#fff'
+    }]);
+}
+
+function showDetails(gender) {
+    currentState.level = 3; currentState.gender = gender; updateNav();
+    const employees = filteredData[currentState.month].locations[currentState.location].employees.filter(e => e.gender === gender);
+    const tbody = document.querySelector('#detailsTable tbody');
+    document.getElementById('details-title').innerText = `${gender} Staff Details at ${currentState.location}`;
+    tbody.innerHTML = employees.map(e => `
+        <tr>
+            <td><div style="font-weight:600; color:var(--text-primary)">${e.name}</div><div style="font-size:11px; color:var(--text-muted)">ID: ${e.id}</div></td>
+            <td><span class="badge badge-${e.gender==='Male'?'blue':'purple'}">${e.gender}</span></td>
+            <td><div style="font-size:13px">${e.origin} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:10px; height:10px; margin:0 4px"><path d="M5 12h14M12 5l7 7-7 7"/></svg> ${e.destination}</div></td>
+            <td><div style="font-weight:500">${e.date}</div><div style="font-size:11px; color:var(--text-muted)">at ${e.time}</div></td>
+        </tr>
+    `).join('');
+}
+
+function filterDetails() {
+    const q = document.getElementById('detailSearch').value.toLowerCase();
+    document.querySelectorAll('#detailsTable tbody tr').forEach(tr => {
+        tr.style.display = tr.innerText.toLowerCase().includes(q) ? '' : 'none';
+    });
+}
+
+function updateChart(title, type, labels, datasets) {
+    document.getElementById('chart-title').innerText = title;
+    if (chart) chart.destroy();
+    const ctx = document.getElementById('drillDownChart').getContext('2d');
+    chart = new Chart(ctx, {
+        type: type,
+        data: { labels, datasets },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            onClick: (e, els) => { if (els.length > 0) handleChartClick(labels[els[0].index]); },
+            plugins: { legend: { display: type === 'doughnut', position: 'bottom', labels: { usePointStyle: true, padding: 20 } } },
+            scales: type === 'bar' ? { y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { stepSize: 1 } }, x: { grid: { display: false } } } : {}
+        }
+    });
+}
+
+function handleChartClick(label) {
+    if (currentState.level === 0) drillToMonth(label);
+    else if (currentState.level === 1) drillToLocation(label);
+    else if (currentState.level === 2) showDetails(label);
+}
+</script>
+
+<style>
+.nav-crumb { cursor: pointer; color: var(--text-muted); transition: all 0.2s; border-bottom: 2px solid transparent; padding-bottom: 2px; }
+.nav-crumb:hover { color: var(--primary); }
+.nav-crumb.active { color: var(--primary); font-weight: 600; border-bottom-color: var(--primary); }
+.spinner-large { width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid var(--primary); border-radius: 50%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+.badge-blue { background: rgba(59, 130, 246, 0.1); color: #3b82f6; }
+.badge-purple { background: rgba(168, 85, 247, 0.1); color: #a855f7; }
+</style>
+{% endblock %}

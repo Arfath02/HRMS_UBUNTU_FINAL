@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block extra_head %}
+<style>
+.sup-dashboard-layout{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width: 900px) { .sup-dashboard-layout { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="stat-row">
+  <div class="stat-card blue">
+    <div class="stat-header">
+      <div class="stat-icon-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+      </div>
+      <div class="stat-label">Team Members</div>
+    </div>
+    <div class="stat-value">{{ team_stats.size }}</div>
+    <div class="stat-meta">[Total members]</div>
+  </div>
+
+  <div class="stat-card orange">
+    <div class="stat-header">
+      <div class="stat-icon-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></polyline></svg>
+      </div>
+      <div class="stat-label">Pending Requests</div>
+    </div>
+    <div class="stat-value">{{ team_stats.pending }}</div>
+    <div class="stat-meta">[Awaiting action]</div>
+  </div>
+
+  <div class="stat-card green">
+    <div class="stat-header">
+      <div class="stat-icon-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+      </div>
+      <div class="stat-label">Processed History</div>
+    </div>
+    <div class="stat-value">{{ team_stats.history }}</div>
+    <div class="stat-meta">[This month]</div>
+  </div>
+
+  <div class="stat-card purple">
+    <div class="stat-header">
+      <div class="stat-icon-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+      </div>
+      <div class="stat-label">Team Documents</div>
+    </div>
+    <div class="stat-value">{{ team_stats.docs }}</div>
+    <div class="stat-meta">[Files shared]</div>
+  </div>
+</div>
+<div class="data-card" style="margin:0">
+  <div class="data-card-header"><span class="data-card-title">My Team Members</span></div>
+  {% if team %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>ID</th><th>Name</th><th>Department</th><th>Actions</th></tr></thead>
+      <tbody>{% for m in team %}<tr>
+        <td class="col-id">{{ m.id }}</td>
+        <td><div style="display:flex;align-items:center;gap:8px"><div class="emp-avatar av-{{ m.name[0].lower() if m.name else 'a' }}" style="width:28px;height:28px;font-size:11px">{{ m.name[0].upper() if m.name else '?' }}</div><span style="font-weight:500;color:var(--text-primary)">{{ m.name }}</span></div></td>
+        <td class="text-muted">{{ m.get('department','—') }}</td>
+        <td>
+          <a href="{{ url_for('view_employee_requests', emp_id=m.id) }}" class="btn btn-secondary btn-sm">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            View
+          </a>
+        </td>
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}<div class="empty-state"><p>No team members assigned.</p></div>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}My Flights{% endblock %}
+{% block content %}
+<div class="data-card">
+  <div class="data-card-header"><span class="data-card-title">My Assigned Flights</span>
+  </div>
+  {% if items %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Flight No</th><th>Destination</th><th>Date & Time</th><th>Airways</th><th>Ticket No</th><th>Status</th></tr></thead>
+      <tbody>{% for item in items %}<tr>
+        <td class="col-name">{{ item.flight_no }}</td>
+        <td>{{ item.destination }}</td>
+        <td class="text-muted">{{ item.date }} at {{ item.time }}</td>
+        <td>{{ item.airways }}</td>
+        <td>
+          {{ item.ticket }}
+          {% if item.ticket_file %}
+            <br><a href="{{ item.ticket_file }}" target="_blank" style="font-family: var(--font-family); font-size: 11px;">View Ticket</a>
+          {% endif %}
+        </td>
+        <td>{% if item.status=='Active' %}<span class="badge badge-green">Active</span>{% elif item.status=='Completed' %}<span class="badge badge-gray">Completed</span>{% elif item.status=='Cancelled' %}<span class="badge badge-red">Cancelled</span>{% else %}<span class="badge badge-blue">{{ item.status }}</span>{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}<div class="empty-state"><p>No flights have been assigned to you yet.</p></div>{% endif %}
+</div>
+{% endblock %}

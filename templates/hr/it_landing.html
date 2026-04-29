@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}IT Admin{% endblock %}
+{% block content %}
+<p style="color:var(--text-muted)">Redirecting…</p>
+<script>window.location = "{{ url_for('it_employees') }}";</script>
+{% endblock %}

@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}Candidates Management{% endblock %}
+
+{% block sub_nav_tabs %}
+<div class="tab-bar">
+  <div class="container">
+    <a href="{{ url_for('hr_onboarding') }}" class="tab-item">Dashboard</a>
+    <a href="{{ url_for('hr_candidates') }}" class="tab-item active">Candidates</a>
+    <a href="{{ url_for('hr_open_positions') }}" class="tab-item">Open Positions</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="data-card">
+  <div class="data-card-header">
+    <span class="data-card-title">All Candidates</span>
+    <button class="btn btn-primary btn-sm" onclick="openModal('addCandidateModal')">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
+      Add Candidate
+    </button>
+  </div>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Candidate</th>
+          <th>Applied For</th>
+          <th>Stage</th>
+          <th>Rating</th>
+          <th>Source</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in candidates %}
+        <tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px">
+              <div class="avatar-circle" style="background:rgba(var(--primary-rgb),0.1);color:var(--primary);width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600">
+                {{ c.name[:2]|upper }}
+              </div>
+              <div>
+                <div style="font-weight:600">{{ c.name }}</div>
+                <div style="font-size:11px;color:var(--text-muted)">{{ c.applied_date }}</div>
+              </div>
+            </div>
+          </td>
+          <td>{{ c.role }}</td>
+          <td>
+            {% if 'Offered' in c.stage %}
+              <span class="badge badge-green">{{ c.stage }}</span>
+            {% elif 'Interview' in c.stage %}
+              <span class="badge badge-blue">{{ c.stage }}</span>
+            {% else %}
+              <span class="badge badge-gray">{{ c.stage }}</span>
+            {% endif %}
+          </td>
+          <td>
+            <div style="color:#fbbf24; font-size:12px">
+              {% for i in range(5) %}
+                {% if i < c.rating %}★{% else %}☆{% endif %}
+              {% endfor %}
+            </div>
+          </td>
+          <td class="text-muted">{{ c.source }}</td>
+          <td>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-secondary btn-sm" onclick="openModal('profileModal{{ c.id }}')">Profile</button>
+              <button class="btn btn-secondary btn-sm" onclick="openModal('editModal{{ c.id }}')">Edit</button>
+              <form action="{{ url_for('hr_delete_candidate', oid=c.id) }}" method="POST" style="display:inline" onsubmit="return confirm('Are you sure you want to delete this candidate?')">
+                <button type="submit" class="btn btn-secondary btn-sm" style="color:#ef4444">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+
+        <!-- Edit Candidate Modal -->
+        <div id="editModal{{ c.id }}" class="modal-overlay">
+          <div class="modal">
+            <div class="modal-header">
+              <h3 class="modal-title">Edit Candidate: {{ c.name }}</h3>
+              <button class="modal-close" onclick="closeModal('editModal{{ c.id }}')">&times;</button>
+            </div>
+            <form class="modal-body" action="{{ url_for('hr_edit_candidate', oid=c.id) }}" method="POST">
+              <div class="form-group">
+                <label>Full Name</label>
+                <input type="text" name="name" class="form-control" value="{{ c.name }}" required>
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label>Applied For</label>
+                  <select name="role" class="form-control">
+                    <option {% if c.role == 'Product Manager' %}selected{% endif %}>Product Manager</option>
+                    <option {% if c.role == 'Cloud Architect' %}selected{% endif %}>Cloud Architect</option>
+                    <option {% if c.role == 'UI Designer' %}selected{% endif %}>UI Designer</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Current Stage</label>
+                  <select name="stage" class="form-control">
+                    <option {% if c.stage == 'Applied' %}selected{% endif %}>Applied</option>
+                    <option {% if c.stage == 'Screening' %}selected{% endif %}>Screening</option>
+                    <option {% if c.stage == 'Interview' %}selected{% endif %}>Interview</option>
+                    <option {% if c.stage == 'Technical' %}selected{% endif %}>Technical</option>
+                    <option {% if c.stage == 'Managerial' %}selected{% endif %}>Managerial</option>
+                    <option {% if c.stage == 'Offered' %}selected{% endif %}>Offered</option>
+                    <option {% if c.stage == 'Rejected' %}selected{% endif %}>Rejected</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label>Source</label>
+                  <input type="text" name="source" class="form-control" value="{{ c.source }}">
+                </div>
+                <div class="form-group">
+                  <label>Rating (1-5)</label>
+                  <select name="rating" class="form-control">
+                    {% for i in range(6) %}
+                    <option value="{{ i }}" {% if c.rating == i %}selected{% endif %}>{{ i }} stars</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('editModal{{ c.id }}')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Update Candidate</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Profile Modal (View Only) -->
+        <div id="profileModal{{ c.id }}" class="modal-overlay">
+          <div class="modal">
+            <div class="modal-header">
+              <h3 class="modal-title">Candidate Profile: {{ c.name }}</h3>
+              <button class="modal-close" onclick="closeModal('profileModal{{ c.id }}')">&times;</button>
+            </div>
+            <div class="modal-body">
+              <div style="text-align:center;margin-bottom:20px">
+                <div class="avatar-circle" style="background:rgba(var(--primary-rgb),0.1);color:var(--primary);width:64px;height:64px;border-radius:50%;display:flex;items:center;justify-content:center;font-size:24px;font-weight:600;margin:0 auto">
+                  {{ c.name[:2]|upper }}
+                </div>
+                <h2 style="margin-top:10px">{{ c.name }}</h2>
+                <p class="text-muted">{{ c.role }} • {{ c.source }}</p>
+              </div>
+              <div class="form-grid" style="border-top:1px solid var(--border-color);padding-top:20px">
+                <div>
+                  <label class="text-muted" style="font-size:12px;display:block">CURRENT STAGE</label>
+                  <div style="font-weight:600;margin-top:4px">{{ c.stage }}</div>
+                </div>
+                <div>
+                  <label class="text-muted" style="font-size:12px;display:block">APPLIED DATE</label>
+                  <div style="font-weight:600;margin-top:4px">{{ c.applied_date }}</div>
+                </div>
+                <div>
+                  <label class="text-muted" style="font-size:12px;display:block">OVERALL RATING</label>
+                  <div style="color:#fbbf24;margin-top:4px">
+                    {% for i in range(5) %}
+                      {% if i < c.rating %}★{% else %}☆{% endif %}
+                    {% endfor %}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-primary" onclick="closeModal('profileModal{{ c.id }}')">Close</button>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Candidate Modal Overlay -->
+<div id="addCandidateModal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 class="modal-title">Add New Candidate</h3>
+      <button class="modal-close" onclick="closeModal('addCandidateModal')">&times;</button>
+    </div>
+    <form class="modal-body" action="{{ url_for('hr_add_candidate') }}" method="POST">
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" name="name" class="form-control" placeholder="Enter candidate name" required>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Position</label>
+          <select class="form-control" name="role">
+            <option>Product Manager</option>
+            <option>Cloud Architect</option>
+            <option>UI Designer</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Source</label>
+          <input type="text" name="source" class="form-control" placeholder="e.g. LinkedIn">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('addCandidateModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Candidate</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+</script>
+{% endblock %}

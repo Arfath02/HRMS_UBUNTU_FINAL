@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% set type_labels = {'visa':'Visa','flight':'Flight','insurance':'Insurance','cab':'Cab'} %}
+{% set type_label = type_labels.get(req_type, req_type|title) %}
+{% block title %}{{ type_label }} Approvals{% endblock %}
+{% block content %}
+
+<div class="data-card" style="margin-bottom:16px">
+  <div class="data-card-header"><span class="data-card-title">Pending {{ type_label }} Requests</span></div>
+  {% if items %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Employee</th><th>Details</th><th>Submitted</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td class="col-id">{{ item.employee_id }}</td>
+          <td style="color:var(--text-primary)">
+            {% if req_type=='visa' %}{{ item.type }} · {{ item.country }}
+            {% elif req_type=='flight' %}{{ item.type }} · {{ item.get('origin','?') }} → {{ item.get('destination','?') }} · {{ item.get('date','') }}
+            {% elif req_type=='insurance' %}{{ item.get('coverage_type','—') }} · {{ item.get('dependents',0) }} dependents
+            {% elif req_type=='cab' %}{{ item.get('origin','?') }} → {{ item.get('destination','?') }} · {{ item.get('date','') }} {{ item.get('time','') }}
+            {% endif %}
+          </td>
+          <td class="text-muted">{{ item.created_at.strftime('%Y-%m-%d') if item.created_at else '—' }}</td>
+          <td>{% if item.status=='SupervisorApproved' %}<span class="badge badge-blue">Supervisor Approved</span>{% else %}<span class="badge badge-amber">Pending</span>{% endif %}</td>
+          <td>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              {% if req_type=='cab' %}
+              <button class="btn btn-success btn-sm" style="height:32px" onclick="toggleReject('cab-approve-{{ loop.index }}')">Approve</button>
+              <div id="cab-approve-{{ loop.index }}" class="inline-reject">
+                <form method="post" action="{{ url_for('hr_approve', req_type='cab', rid=str(item._id)) }}" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                  <input type="text" name="driver_name" class="form-control" placeholder="Driver name" style="font-size:12px;padding:5px 10px;width:130px;height:32px">
+                  <input type="text" name="driver_phone" class="form-control" placeholder="Phone" style="font-size:12px;padding:5px 10px;width:110px;height:32px">
+                  <button type="submit" class="btn btn-success btn-sm" style="height:32px">Confirm</button>
+                </form>
+              </div>
+              {% else %}
+              <form method="post" action="{{ url_for('hr_approve', req_type=req_type, rid=str(item._id)) }}" style="display:flex;align-items:center">
+                <button type="submit" class="btn btn-success btn-sm" style="height:32px">Approve</button>
+              </form>
+              {% endif %}
+              <button class="btn btn-danger btn-sm" style="height:32px" onclick="toggleReject('rej-{{ loop.index }}')">Reject</button>
+              {% if session.get('role')=='itadmin' %}
+              <form method="post" action="{{ url_for('it_delete_request', req_type=req_type, rid=str(item._id)) }}" style="display:flex;align-items:center">
+                <button type="submit" class="btn btn-secondary btn-sm" style="height:32px" onclick="return confirm('Delete?')">Delete</button>
+              </form>
+              {% endif %}
+            </div>
+            <div id="rej-{{ loop.index }}" class="inline-reject">
+              <form method="post" action="{{ url_for('hr_reject', req_type=req_type, rid=str(item._id)) }}" style="display:flex;gap:6px;width:100%">
+                <input type="text" name="rejection_reason" class="form-control" placeholder="Rejection reason…" style="font-size:12px;padding:5px 10px">
+                <button type="submit" class="btn btn-danger btn-sm">Confirm</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state"><p>No pending {{ type_label|lower }} requests.</p></div>
+  {% endif %}
+</div>
+
+{% if history %}
+<div class="data-card">
+  <div class="data-card-header"><span class="data-card-title">{{ type_label }} History</span></div>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Employee</th><th>Details</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for item in history %}
+        <tr>
+          <td class="col-id">{{ item.employee_id }}</td>
+          <td style="color:var(--text-secondary)">
+            {% if req_type=='visa' %}{{ item.type }} · {{ item.country }}
+            {% elif req_type=='flight' %}{{ item.type }} · {{ item.get('origin','?') }} → {{ item.get('destination','?') }}
+            {% elif req_type=='insurance' %}{{ item.get('coverage_type','—') }}
+            {% elif req_type=='cab' %}{{ item.get('origin','?') }} → {{ item.get('destination','?') }}
+            {% endif %}
+          </td>
+          <td>{% if item.status=='Approved' %}<span class="badge badge-green">Approved</span>{% elif item.status=='Rejected' %}<span class="badge badge-red">Rejected</span>{% else %}<span class="badge badge-gray">{{ item.status }}</span>{% endif %}</td>
+          <td>
+            {% if item.status=='Approved' %}
+            <form method="post" action="{{ url_for('hr_cancel', req_type=req_type, rid=str(item._id)) }}" style="display:inline">
+              <button type="submit" class="btn btn-secondary btn-sm" onclick="return confirm('Cancel?')">Cancel</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

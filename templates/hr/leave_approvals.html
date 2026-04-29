@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Leave Approvals{% endblock %}
+{% block content %}
+
+<div class="data-card" style="margin-bottom:16px">
+  <div class="data-card-header"><span class="data-card-title">Pending Leave Requests</span></div>
+  {% if leaves %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Employee</th><th>Balance</th><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for item in leaves %}
+        <tr>
+          <td class="col-id">
+            <div style="font-weight:600">{{ item.employee_name or item.employee_id }}</div>
+            <div style="font-size:11px;color:var(--text-muted)">{{ item.employee_id }}</div>
+          </td>
+          <td><span class="badge badge-blue">{{ item.current_balance or '—' }}</span></td>
+          <td style="color:var(--text-primary);font-weight:500">{{ item.type }}</td>
+          <td class="text-muted">{{ item.from_date }}</td>
+          <td class="text-muted">{{ item.to_date }}</td>
+          <td style="font-weight:600">
+            {{ item.days }}d
+            {% if item.unpaid_days and item.unpaid_days > 0 %}
+              <div style="font-size:10px;color:var(--accent-primary);font-weight:400;margin-top:2px">
+                ({{ item.paid_days|int }} Paid / {{ item.unpaid_days|int }} Unpaid)
+              </div>
+            {% endif %}
+          </td>
+          <td class="text-muted">{{ item.get('reason','—') }}</td>
+          <td>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <form method="post" action="{{ url_for('hr_approve', req_type='leave', rid=str(item._id)) }}" style="display:flex;align-items:center">
+                <button type="submit" class="btn btn-success btn-sm" style="height:32px">Approve</button>
+              </form>
+              <button class="btn btn-danger btn-sm" style="height:32px" onclick="toggleReject('lr-{{ loop.index }}')">Reject</button>
+              {% if session.get('role')=='itadmin' %}
+              <form method="post" action="{{ url_for('it_delete_request', req_type='leave', rid=str(item._id)) }}" style="display:flex;align-items:center">
+                <button type="submit" class="btn btn-secondary btn-sm" style="height:32px" onclick="return confirm('Delete?')">Delete</button>
+              </form>
+              {% endif %}
+              <button class="btn btn-secondary btn-sm" style="height:32px" data-req='{{ item|tojson|safe }}' onclick='viewRequestGlobalDetails("leave", JSON.parse(this.getAttribute("data-req")))'>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                View
+              </button>
+            </div>
+            <div id="lr-{{ loop.index }}" class="inline-reject">
+              <form method="post" action="{{ url_for('hr_reject', req_type='leave', rid=str(item._id)) }}" style="display:flex;gap:6px;width:100%">
+                <input type="text" name="rejection_reason" class="form-control" placeholder="Rejection reason…" style="font-size:12px;padding:5px 10px">
+                <button type="submit" class="btn btn-danger btn-sm">Confirm</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state"><p>No pending leave requests.</p></div>
+  {% endif %}
+</div>
+
+{% if history %}
+<div class="data-card">
+  <div class="data-card-header"><span class="data-card-title">Leave History</span></div>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Employee</th><th>Type</th><th>From</th><th>To</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for item in history %}
+        <tr>
+          <td class="col-id">
+            <div style="font-weight:600">{{ item.employee_name or item.employee_id }}</div>
+            <div style="font-size:11px;color:var(--text-muted)">{{ item.employee_id }}</div>
+          </td>
+          <td>{{ item.type }}</td>
+          <td class="text-muted">{{ item.from_date }}</td>
+          <td class="text-muted">{{ item.to_date }}</td>
+          <td>{% if item.status=='Approved' %}<span class="badge badge-green">Approved</span>{% elif item.status=='Rejected' %}<span class="badge badge-red">Rejected</span>{% else %}<span class="badge badge-gray">{{ item.status }}</span>{% endif %}</td>
+          <td>
+            <button class="btn btn-secondary btn-sm" data-req='{{ item|tojson|safe }}' onclick='viewRequestGlobalDetails("leave", JSON.parse(this.getAttribute("data-req")))'>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              View
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

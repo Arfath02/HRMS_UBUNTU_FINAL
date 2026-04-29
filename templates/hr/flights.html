@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+{% block title %}Flight Management{% endblock %}
+
+{% block extra_head %}
+{% endblock %}
+
+{% block content %}
+<div class="data-card">
+  <div class="data-card-header" style="display:flex; justify-content:space-between; align-items:center">
+    <span class="data-card-title">Employee Flight Management</span>
+    <button class="btn btn-primary" onclick="openModal('addFlightModal')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px; height:16px; margin-right:6px">
+        <line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+      Add New Flight
+    </button>
+  </div>
+
+  <!-- Filters -->
+  <div style="padding:16px; border-bottom:1px solid var(--border-color); background:rgba(255,255,255,0.02)">
+    <form method="get" action="{{ url_for('hr_flights') }}" style="display:flex; gap:12px; align-items:center; flex-wrap:wrap">
+      <div style="flex:1; min-width:250px">
+        <input type="text" name="name" class="form-control" placeholder="Search by employee name..." value="{{ filters.name }}">
+      </div>
+      <div style="width:200px">
+        <input type="text" name="flight_no" class="form-control" placeholder="Search Flight No..." value="{{ filters.flight_no }}">
+      </div>
+      <div style="width:180px">
+        <select name="status" class="form-control">
+          <option value="All Statuses">All Statuses</option>
+          <option value="Active" {% if filters.status == 'Active' %}selected{% endif %}>Active</option>
+          <option value="Completed" {% if filters.status == 'Completed' %}selected{% endif %}>Completed</option>
+          <option value="Cancelled" {% if filters.status == 'Cancelled' %}selected{% endif %}>Cancelled</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-secondary">Filter</button>
+      <a href="{{ url_for('hr_flights') }}" class="btn btn-outline" style="text-decoration:none; display:flex; align-items:center; height:38px; border:1px solid var(--border-color); padding:0 16px; border-radius:8px; color:var(--text-primary)">Clear</a>
+    </form>
+  </div>
+
+  {% if items %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>Flight No</th>
+          <th>Destination</th>
+          <th>Date & Time</th>
+          <th>Airways</th>
+          <th>Ticket No</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td>
+            <div style="font-weight:500">{{ users.get(item.employee_id, {}).get('name', item.employee_id) }}</div>
+            <div style="font-size:12px; color:var(--text-muted)">{{ item.employee_id }}</div>
+          </td>
+          <td class="col-name">{{ item.flight_no }}</td>
+          <td>{{ item.destination }}</td>
+          <td class="text-muted">{{ item.date }} <br> <small>{{ item.time }}</small></td>
+          <td>{{ item.airways }}</td>
+          <td style="font-family: monospace; font-size: 13px;">
+            {{ item.ticket }}
+            {% if item.ticket_file %}
+              <br><a href="{{ item.ticket_file }}" target="_blank" style="font-family: var(--font-family); font-size: 11px;">View Document</a>
+            {% endif %}
+          </td>
+          <td>
+            {% if item.status == 'Active' %}
+              <span class="badge badge-green">Active</span>
+            {% elif item.status == 'Completed' %}
+              <span class="badge badge-gray">Completed</span>
+            {% elif item.status == 'Cancelled' %}
+              <span class="badge badge-red">Cancelled</span>
+            {% else %}
+              <span class="badge badge-blue">{{ item.status }}</span>
+            {% endif %}
+          </td>
+          <td>
+            <div style="display:flex; gap:8px">
+              <button class="btn btn-secondary btn-sm" onclick="editFlight('{{ item._id }}', '{{ item.employee_id }}', '{{ item.flight_no }}', '{{ item.destination }}', '{{ item.date }}', '{{ item.time }}', '{{ item.airways }}', '{{ item.ticket }}', '{{ item.status }}', '{{ item.ticket_file|default('') }}')">Edit</button>
+              <form method="post" action="{{ url_for('hr_flights_delete', fid=item._id) }}" onsubmit="return confirm('Delete this flight log?')">
+                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p>No flights found.</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Add Modal -->
+<div class="modal-overlay" id="addFlightModal">
+  <div class="modal" style="max-width:500px">
+    <div class="modal-header">
+      <span class="modal-title">Add New Flight</span>
+      <button class="modal-close" onclick="closeModal('addFlightModal')">✕</button>
+    </div>
+    <form method="post" action="{{ url_for('hr_flights_add') }}" enctype="multipart/form-data">
+      <div class="form-group" style="margin-bottom:12px">
+        <label class="form-label">Employee</label>
+        <input list="employee-list" name="employee_id" class="form-control" placeholder="Type name or ID to search..." required>
+        <datalist id="employee-list">
+          {% for uid, u in users.items() %}
+          <option value="{{ uid }}">{{ u.name }} ({{ uid }})</option>
+          {% endfor %}
+        </datalist>
+      </div>
+      <div class="form-grid form-grid-2" style="margin-bottom: 12px">
+        <div class="form-group">
+          <label class="form-label">Flight No</label>
+          <input type="text" name="flight_no" class="form-control" placeholder="e.g. EK-102" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Destination</label>
+          <input type="text" name="destination" class="form-control" placeholder="e.g. Dubai" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Date</label>
+          <input type="date" name="date" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Time</label>
+          <input type="time" name="time" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Airways</label>
+          <input type="text" name="airways" class="form-control" placeholder="e.g. Emirates" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ticket No / PNR</label>
+          <input type="text" name="ticket" class="form-control" placeholder="e.g. X8J9KL">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Ticket Document (PDF/Image)</label>
+        <input type="file" name="ticket_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('addFlightModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Flight</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editFlightModal">
+  <div class="modal" style="max-width:500px">
+    <div class="modal-header">
+      <span class="modal-title">Edit Flight</span>
+      <button class="modal-close" onclick="closeModal('editFlightModal')">✕</button>
+    </div>
+    <form method="post" id="editFlightForm" enctype="multipart/form-data">
+      <div class="form-group">
+        <label class="form-label">Employee ID</label>
+        <input type="text" id="edit_emp" class="form-control" readonly disabled>
+      </div>
+      <div class="form-grid form-grid-2" style="margin-bottom: 12px">
+        <div class="form-group">
+          <label class="form-label">Flight No</label>
+          <input type="text" name="flight_no" id="edit_flight_no" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Destination</label>
+          <input type="text" name="destination" id="edit_destination" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Date</label>
+          <input type="date" name="date" id="edit_date" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Time</label>
+          <input type="time" name="time" id="edit_time" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Airways</label>
+          <input type="text" name="airways" id="edit_airways" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ticket No / PNR</label>
+          <input type="text" name="ticket" id="edit_ticket" class="form-control">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Update Ticket Document (Optional)</label>
+        <div style="font-size:12px; margin-bottom: 4px;" id="current_ticket_file"></div>
+        <input type="file" name="ticket_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Status</label>
+        <select name="status" id="edit_status" class="form-control" required>
+          <option value="Active">Active</option>
+          <option value="Completed">Completed</option>
+          <option value="Cancelled">Cancelled</option>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('editFlightModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function editFlight(id, emp_id, flight_no, destination, date, time, airways, ticket, status, ticket_file) {
+  document.getElementById('editFlightForm').action = "/hr/flights/update/" + id;
+  document.getElementById('edit_emp').value = emp_id;
+  document.getElementById('edit_flight_no').value = flight_no;
+  document.getElementById('edit_destination').value = destination;
+  document.getElementById('edit_date').value = date;
+  document.getElementById('edit_time').value = time;
+  document.getElementById('edit_airways').value = airways;
+  document.getElementById('edit_ticket').value = ticket;
+  document.getElementById('edit_status').value = status;
+  
+  const tf = document.getElementById('current_ticket_file');
+  if (ticket_file && ticket_file !== 'None' && ticket_file !== '') {
+      tf.innerHTML = `Current: <a href="${ticket_file}" target="_blank">View File</a>`;
+  } else {
+      tf.innerHTML = "";
+  }
+  
+  openModal('editFlightModal');
+}
+</script>
+{% endblock %}

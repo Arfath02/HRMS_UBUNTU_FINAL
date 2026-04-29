@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ target_emp.name }} — Requests{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+  <div class="emp-avatar av-{{ target_emp.name[0].lower() if target_emp.name else 'a' }}" style="width:42px;height:42px;font-size:16px">{{ target_emp.name[0].upper() if target_emp.name else '?' }}</div>
+  <div>
+    <div style="font-size:16px;font-weight:600;color:var(--text-primary)">{{ target_emp.name }}</div>
+    <div style="font-size:12px;color:var(--text-muted)">{{ target_emp.id }} · {{ target_emp.get('designation','—') }} · {{ target_emp.get('department','—') }}</div>
+  </div>
+  <a href="{{ request.referrer or url_for('hr_directory') }}" class="btn btn-secondary btn-sm" style="margin-left:auto">← Back</a>
+</div>
+
+{% set sections = [('leave','Leave Requests',requests_data.leave),('visa','Visa Applications',requests_data.visa),('flight','Flight Requests',requests_data.flight),('insurance','Insurance',requests_data.insurance),('cab','Cab Requests',requests_data.cab),('documents','Documents',requests_data.documents)] %}
+{% for key, label, items in sections %}
+<div class="data-card">
+  <div class="data-card-header"><span class="data-card-title">{{ label }} <span style="color:var(--text-muted);font-weight:400">({{ items|length }})</span></span></div>
+  {% if items %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Details</th><th>Date</th><th>Status</th>{% if session.get('role')=='itadmin' %}<th>Actions</th>{% endif %}</tr></thead>
+      <tbody>{% for item in items %}<tr>
+        <td>{% if key=='leave' %}{{ item.type }} · {{ item.from_date }} to {{ item.to_date }} ({{ item.days }}d){% elif key=='visa' %}{{ item.type }} · {{ item.country }}{% elif key=='flight' %}{{ item.type }} · {{ item.get('origin','?') }} → {{ item.get('destination','?') }}{% elif key=='insurance' %}{{ item.get('coverage_type','—') }} · {{ item.get('dependents',0) }} dep.{% elif key=='cab' %}{{ item.get('origin','?') }} → {{ item.get('destination','?') }}{% elif key=='documents' %}{{ item.name }} ({{ item.type }}){% endif %}</td>
+        <td class="text-muted">{% if key=='documents' %}{{ item.upload_date }}{% else %}{{ item.created_at.strftime('%Y-%m-%d') if item.created_at else '—' }}{% endif %}</td>
+        <td>{% if item.status=='Approved' %}<span class="badge badge-green">Approved</span>{% elif item.status=='Rejected' %}<span class="badge badge-red">Rejected</span>{% elif item.status=='SupervisorApproved' %}<span class="badge badge-blue">Sup. Approved</span>{% elif item.status=='Cancelled' %}<span class="badge badge-gray">Cancelled</span>{% else %}<span class="badge badge-amber">Pending</span>{% endif %}</td>
+        {% if session.get('role') in ['itadmin', 'hr'] %}
+        <td style="min-width: 180px;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap">
+            {% if item.status not in ['Approved', 'Rejected', 'Cancelled'] %}
+              <form method="post" action="{{ url_for('hr_approve', req_type=key, rid=str(item._id)) }}" style="display:inline">
+                <button type="submit" class="btn btn-success btn-sm">Approve</button>
+              </form>
+              <button class="btn btn-danger btn-sm" onclick="toggleReject('{{ key }}-{{ loop.index }}')">Reject</button>
+            {% endif %}
+            
+            {% if key == 'documents' %}
+              <a href="{{ url_for('view_document', doc_id=str(item._id)) }}" target="_blank" class="btn btn-secondary btn-sm" style="display:inline-flex; align-items:center; gap:4px">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                View
+              </a>
+            {% elif session.get('role') == 'itadmin' %}
+              <form method="post" action="{{ url_for('it_delete_request', req_type=key, rid=str(item._id)) }}" style="display:inline">
+                <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Delete permanently?')">Delete</button>
+              </form>
+            {% endif %}
+          </div>
+          
+          <div id="{{ key }}-{{ loop.index }}" class="inline-reject" style="margin-top:8px">
+            <form method="post" action="{{ url_for('hr_reject', req_type=key, rid=str(item._id)) }}" style="display:flex;gap:4px">
+              <input type="text" name="rejection_reason" class="form-control" placeholder="Reason..." style="font-size:11px; height:28px">
+              <button type="submit" class="btn btn-danger btn-sm" style="height:28px">OK</button>
+            </form>
+          </div>
+        </td>
+        {% endif %}
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}<div class="empty-state" style="padding:20px"><p>No {{ label|lower }}.</p></div>{% endif %}
+</div>
+{% endfor %}
+{% endblock %}

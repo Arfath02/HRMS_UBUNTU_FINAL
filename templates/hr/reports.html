@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}HR Reports{% endblock %}
+{% block content %}
+<div class="report-layout">
+  <!-- Left Sidebar: Filters -->
+  <div class="report-sidebar">
+    <div class="data-card">
+      <div class="data-card-header">
+        <span class="data-card-title">Filter Reports</span>
+      </div>
+      <form method="POST" action="{{ url_for('hr_reports') }}" style="padding: 20px;">
+        <div class="form-group" style="margin-bottom:16px">
+          <label class="form-label">Department</label>
+          <select name="department" id="department-filter" class="form-control" onchange="filterSupervisors()">
+            <option value="">All Departments</option>
+            {% for d in departments %}
+            <option value="{{ d }}" {% if filters.department == d %}selected{% endif %}>{{ d }}</option>
+            {% endfor %}
+          </select>
+        </div>
+          <div class="form-group" style="margin-bottom:16px">
+            <label class="form-label">Supervisor</label>
+            <input list="supervisor-list" name="supervisor" class="form-control" placeholder="Type name or ID to search..." {% if filters.supervisor %}value="{{ filters.supervisor }}"{% endif %}>
+            <datalist id="supervisor-list">
+              {% for s in supervisors %}
+              <option value="{{ s.id }}">{{ s.name }} ({{ s.id }})</option>
+              {% endfor %}
+            </datalist>
+          </div>
+        <div class="form-group" style="margin-bottom:16px">
+          <label class="form-label">From Date</label>
+          <input type="date" name="from_date" class="form-control" value="{{ filters.from_date or '' }}">
+        </div>
+        <div class="form-group" style="margin-bottom:16px">
+          <label class="form-label">To Date</label>
+          <input type="date" name="to_date" class="form-control" value="{{ filters.to_date or '' }}">
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 20px;">
+          <button type="submit" class="btn btn-primary w-full">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Generate Report
+          </button>
+          <a href="{{ url_for('hr_reports') }}" class="btn btn-secondary w-full" style="text-align: center;">Reset Filters</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Right Side: Results -->
+  <div class="report-main">
+    {% if report_data is not none %}
+    <div class="data-card">
+      <div class="data-card-header" style="justify-content: space-between;">
+        <span class="data-card-title">Report Results <small style="font-weight:400;opacity:0.6">({{ report_data|length }} records)</small></span>
+        <form method="POST" action="{{ url_for('hr_reports_export') }}">
+          <input type="hidden" name="supervisor" value="{{ filters.supervisor or '' }}">
+          <input type="hidden" name="department" value="{{ filters.department or '' }}">
+          <input type="hidden" name="from_date" value="{{ filters.from_date or '' }}">
+          <input type="hidden" name="to_date" value="{{ filters.to_date or '' }}">
+          <button type="submit" class="btn btn-glass" style="color: var(--accent); background: var(--accent-light); border: 1px solid rgba(37,99,235,0.2)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Export CSV
+          </button>
+        </form>
+      </div>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Emp ID</th>
+              <th>Name</th>
+              <th>Type</th>
+              <th>Date</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in report_data %}
+            <tr>
+              <td class="col-id">{{ r.employee_id }}</td>
+              <td style="font-weight: 500; color: var(--text-primary);">{{ r.emp_name }}</td>
+              <td><span class="badge badge-gray">{{ r.type }}</span></td>
+              <td class="text-muted">{{ r.date }}</td>
+              <td>
+                {% if r.status == 'Approved' %}
+                  <span class="badge badge-green">Approved</span>
+                {% elif r.status == 'Rejected' %}
+                  <span class="badge badge-red">Rejected</span>
+                {% else %}
+                  <span class="badge badge-amber">{{ r.status }}</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+            {% if not report_data %}
+            <tr>
+              <td colspan="5" style="text-align: center; padding: 40px; color: var(--text-secondary);">
+                No records found for the selected filters.
+              </td>
+            </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% else %}
+    <div class="data-card" style="padding: 60px; text-align: center; height: calc(100% - 130px); display: flex; flex-direction: column; justify-content: center; align-items: center;">
+      <div style="color: var(--text-secondary); margin-bottom: 20px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 64px; height: 64px; opacity: 0.3;">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
+        </svg>
+      </div>
+      <h3 style="color: var(--text-primary); margin-bottom: 10px;">Ready to generate?</h3>
+      <p class="text-muted">Apply filters on the left and click "Generate Report".</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<style>
+.report-layout {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+.report-sidebar {
+  width: 320px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 24px;
+}
+.report-main {
+  flex-grow: 1;
+  min-width: 0;
+}
+.w-full { width: 100%; }
+
+@media (max-width: 1024px) {
+  .report-layout {
+    flex-direction: column;
+  }
+  .report-sidebar {
+    width: 100%;
+    position: static;
+  }
+}
+</style>
+
+<script>
+let allSups = [];
+function initFilters() {
+    const supSelect = document.getElementById('supervisor-filter');
+    if (supSelect) {
+        allSups = Array.from(supSelect.options).map(opt => ({
+            value: opt.value,
+            text: opt.innerText,
+            dept: opt.getAttribute('data-dept')
+        }));
+        filterSupervisors(true);
+    }
+}
+function filterSupervisors(isInitial = false) {
+    const deptSelect = document.getElementById('department-filter');
+    const supSelect = document.getElementById('supervisor-filter');
+    if (!deptSelect || !supSelect) return;
+    const dept = deptSelect.value;
+    const currentValue = supSelect.value;
+    supSelect.innerHTML = '';
+    let valueToSet = isInitial ? currentValue : '';
+    allSups.forEach(sup => {
+        if (sup.value === '' || dept === '' || sup.dept === dept) {
+            const opt = document.createElement('option');
+            opt.value = sup.value;
+            opt.innerText = sup.text;
+            if (sup.dept) opt.setAttribute('data-dept', sup.dept);
+            if (sup.value === valueToSet) opt.selected = true;
+            supSelect.appendChild(opt);
+        }
+    });
+    if (supSelect.value === '' && valueToSet !== '') {
+        supSelect.value = '';
+    }
+}
+document.addEventListener('DOMContentLoaded', initFilters);
+</script>
+{% endblock %}

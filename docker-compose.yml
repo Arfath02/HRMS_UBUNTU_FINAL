@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    container_name: hrms_web
+    ports:
+      - "5002:5002"
+    environment:
+      - FLASK_PORT=5002
+      - FLASK_DEBUG=False
+      - MONGODB_URI=mongodb://mongodb:27017
+      - MONGO_DB_NAME=hrms_v20
+      - SECRET_KEY=hr-secret-session-key
+    depends_on:
+      - mongodb
+    restart: unless-stopped
+    networks:
+      - hrms_network
+
+  mongodb:
+    image: mongo:latest
+    container_name: hrms_mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    restart: unless-stopped
+    networks:
+      - hrms_network
+
+volumes:
+  mongodb_data:
+
+networks:
+  hrms_network:
+    driver: bridge

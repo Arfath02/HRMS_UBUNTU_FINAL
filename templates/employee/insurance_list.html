@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Insurance{% endblock %}
+{% block content %}
+<div class="data-card">
+  <div class="data-card-header"><span class="data-card-title">Medical Insurance Applications</span>
+    <button class="btn btn-primary btn-sm" onclick="openModal('insModal')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> New Application</button>
+  </div>
+  {% if items %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Coverage Type</th><th>Dependents</th><th>Submitted</th><th>Status</th><th>Notes</th></tr></thead>
+      <tbody>{% for item in items %}<tr>
+        <td class="col-name">{{ item.get('coverage_type','—') }}</td><td>{{ item.get('dependents',0) }}</td>
+        <td class="text-muted">{{ item.created_at.strftime('%Y-%m-%d') if item.created_at else '—' }}</td>
+        <td>{% if item.status=='Approved' %}<span class="badge badge-green">Approved</span>{% elif item.status=='Rejected' %}<span class="badge badge-red">Rejected</span>{% elif item.status=='SupervisorApproved' %}<span class="badge badge-blue">Supervisor Approved</span>{% elif item.status=='Cancelled' %}<span class="badge badge-gray">Cancelled</span>{% else %}<span class="badge badge-amber">Pending</span>{% endif %}</td>
+        <td class="text-muted">{{ item.get('notes','—') }}</td>
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}<div class="empty-state"><p>No insurance applications yet.</p></div>{% endif %}
+</div>
+<div class="modal-overlay" id="insModal"><div class="modal">
+  <div class="modal-header"><span class="modal-title">New Insurance Application</span><button class="modal-close" onclick="closeModal('insModal')">✕</button></div>
+  <form method="post" action="{{ url_for('employee_insurance_new') }}">
+    <div class="form-group" style="margin-bottom:12px"><label class="form-label">Coverage Type</label><select name="coverage_type" class="form-control" required><option value="">Select…</option><option>Individual</option><option>Family</option><option>Employee + Spouse</option><option>Employee + Children</option></select></div>
+    <div class="form-group" style="margin-bottom:12px"><label class="form-label">Dependents</label><input type="number" name="dependents" class="form-control" min="0" value="0"></div>
+    <div class="form-group"><label class="form-label">Notes</label><textarea name="notes" class="form-control" rows="3"></textarea></div>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="closeModal('insModal')">Cancel</button><button type="submit" class="btn btn-primary">Submit</button></div>
+  </form>
+</div></div>
+{% endblock %}

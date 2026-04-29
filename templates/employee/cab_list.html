@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Cab{% endblock %}
+{% block content %}
+<div class="data-card">
+  <div class="data-card-header"><span class="data-card-title">Cab Requests</span>
+    <button class="btn btn-primary btn-sm" onclick="openModal('cabModal')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> New Request</button>
+  </div>
+  {% if items %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Date & Time</th><th>Route</th><th>Status</th><th>Driver</th><th>Reason</th></tr></thead>
+      <tbody>{% for item in items %}<tr>
+        <td class="text-muted">{{ item.get('date','—') }} {{ item.get('time','') }}</td>
+        <td class="col-name">{{ item.get('origin','?') }} → {{ item.get('destination','?') }}</td>
+        <td>{% if item.status=='Approved' %}<span class="badge badge-green">Approved</span>{% elif item.status=='Rejected' %}<span class="badge badge-red">Rejected</span>{% elif item.status=='SupervisorApproved' %}<span class="badge badge-blue">Supervisor Approved</span>{% elif item.status=='Cancelled' %}<span class="badge badge-gray">Cancelled</span>{% else %}<span class="badge badge-amber">Pending</span>{% endif %}</td>
+        <td class="text-muted">{% if item.get('driver_name') %}{{ item.driver_name }}{% if item.get('driver_phone') %} · {{ item.driver_phone }}{% endif %}{% else %}—{% endif %}</td>
+        <td class="text-muted">{{ item.get('reason','—') }}</td>
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}<div class="empty-state"><p>No cab requests yet.</p></div>{% endif %}
+</div>
+<div class="modal-overlay" id="cabModal"><div class="modal" style="max-width:520px">
+  <div class="modal-header"><span class="modal-title">New Cab Request</span><button class="modal-close" onclick="closeModal('cabModal')">✕</button></div>
+  <form method="post" action="{{ url_for('employee_cab_new') }}">
+    <div class="form-grid form-grid-2" style="margin-bottom:12px">
+      <div class="form-group"><label class="form-label">Date</label><input type="date" name="date" class="form-control" required></div>
+      <div class="form-group"><label class="form-label">Time</label><input type="time" name="time" class="form-control" required></div>
+      <div class="form-group"><label class="form-label">Pick-up</label><input type="text" name="origin" class="form-control" placeholder="e.g. Office" required></div>
+      <div class="form-group"><label class="form-label">Drop-off</label><input type="text" name="destination" class="form-control" placeholder="e.g. Airport" required></div>
+    </div>
+    <div class="form-group"><label class="form-label">Reason</label><textarea name="reason" class="form-control" rows="2"></textarea></div>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="closeModal('cabModal')">Cancel</button><button type="submit" class="btn btn-primary">Submit</button></div>
+  </form>
+</div></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const form = document.querySelector('#cabModal form');
+    const dateInput = document.querySelector('#cabModal input[name="date"]');
+    const timeInput = document.querySelector('#cabModal input[name="time"]');
+    
+    if (dateInput && timeInput && form) {
+        const updateMin = () => {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const currentDate = `${year}-${month}-${day}`;
+            
+            dateInput.min = currentDate;
+            
+            if (dateInput.value === currentDate) {
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                timeInput.min = `${hours}:${minutes}`;
+            } else {
+                timeInput.min = '';
+            }
+        };
+
+        dateInput.addEventListener('change', updateMin);
+        
+        // Also validate on form submit
+        form.addEventListener('submit', function(e) {
+            updateMin();
+            const dateVal = dateInput.value;
+            const timeVal = timeInput.value;
+            if (dateVal && timeVal) {
+                const selectedDateTime = new Date(`${dateVal}T${timeVal}`);
+                if (selectedDateTime < new Date()) {
+                    e.preventDefault();
+                    alert("Please select a future time for the cab request.");
+                }
+            }
+        });
+
+        // Extend openModal to initialize min attributes when modal opens
+        const originalOpenModalCab = window.openModal;
+        window.openModal = function (id) {
+            if (id === 'cabModal') {
+                updateMin();
+            }
+            if (originalOpenModalCab) originalOpenModalCab(id);
+        };
+    }
+});
+</script>
+{% endblock %}

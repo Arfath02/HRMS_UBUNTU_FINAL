@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Open Positions Management{% endblock %}
+
+{% block sub_nav_tabs %}
+<div class="tab-bar">
+  <div class="container">
+    <a href="{{ url_for('hr_onboarding') }}" class="tab-item">Dashboard</a>
+    <a href="{{ url_for('hr_candidates') }}" class="tab-item">Candidates</a>
+    <a href="{{ url_for('hr_open_positions') }}" class="tab-item active">Open Positions</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="data-card">
+  <div class="data-card-header">
+    <span class="data-card-title">Job Openings</span>
+    <button class="btn btn-primary btn-sm" onclick="openModal('postRoleModal')">+ Post New Role</button>
+  </div>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Job Title</th>
+          <th>Department</th>
+          <th>Status</th>
+          <th>Applicants</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in positions %}
+        <tr>
+          <td style="font-weight:600">{{ p.title }}</td>
+          <td>{{ p.dept }}</td>
+          <td>
+            <span class="badge {% if p.status == 'Open' %}badge-green{% else %}badge-red{% endif %}">
+              {{ p.status }}
+            </span>
+          </td>
+          <td>{{ p.applicants }} Candidates</td>
+          <td>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-secondary btn-sm" onclick="openModal('editPositionModal{{ p.id }}')">
+                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                 Edit
+              </button>
+              <form action="{{ url_for('hr_delete_position', oid=p.id) }}" method="POST" style="display:inline" onsubmit="return confirm('Are you sure you want to delete this position?')">
+                <button type="submit" class="btn btn-secondary btn-sm" style="color:#ef4444">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+
+        <!-- Edit Position Modal Overlay (per position) -->
+        <div id="editPositionModal{{ p.id }}" class="modal-overlay">
+          <div class="modal">
+            <div class="modal-header">
+              <h3 class="modal-title">Edit Position: {{ p.title }}</h3>
+              <button class="modal-close" onclick="closeModal('editPositionModal{{ p.id }}')">&times;</button>
+            </div>
+            <form class="modal-body" action="{{ url_for('hr_edit_position', oid=p.id) }}" method="POST">
+              <div class="form-group">
+                <label>Job Title</label>
+                <input type="text" name="title" class="form-control" value="{{ p.title }}" required>
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label>Department</label>
+                  <select name="dept" class="form-control">
+                    <option {% if p.dept == 'Engineering' %}selected{% endif %}>Engineering</option>
+                    <option {% if p.dept == 'Product' %}selected{% endif %}>Product</option>
+                    <option {% if p.dept == 'Design' %}selected{% endif %}>Design</option>
+                    <option {% if p.dept == 'HR' %}selected{% endif %}>HR</option>
+                    <option {% if p.dept == 'Marketing' %}selected{% endif %}>Marketing</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Status</label>
+                  <select name="status" class="form-control">
+                    <option {% if p.status == 'Open' %}selected{% endif %}>Open</option>
+                    <option {% if p.status == 'Closed' %}selected{% endif %}>Closed</option>
+                    <option {% if p.status == 'On Hold' %}selected{% endif %}>On Hold</option>
+                  </select>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('editPositionModal{{ p.id }}')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Update Position</button>
+              </div>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Post New Role Modal Overlay -->
+<div id="postRoleModal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 class="modal-title">Post New Job Opening</h3>
+      <button class="modal-close" onclick="closeModal('postRoleModal')">&times;</button>
+    </div>
+    <form class="modal-body" action="{{ url_for('hr_add_position') }}" method="POST">
+      <div class="form-group">
+        <label>Job Title</label>
+        <input type="text" name="title" class="form-control" placeholder="e.g. Senior Backend Engineer" required>
+      </div>
+      <div class="form-group">
+        <label>Department</label>
+        <select class="form-control" name="dept">
+          <option>Engineering</option>
+          <option>Product</option>
+          <option>Design</option>
+          <option>HR</option>
+          <option>Marketing</option>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('postRoleModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Post Role</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+</script>
+{% endblock %}

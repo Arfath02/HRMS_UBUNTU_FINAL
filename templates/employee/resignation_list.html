@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Resignation{% endblock %}
+{% block content %}
+
+<div class="data-card">
+  <div class="data-card-header">
+    <span class="data-card-title">Resignation Requests</span>
+    <button class="btn btn-primary btn-sm" onclick="openModal('resignationModal')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </svg> Resignation
+    </button>
+  </div>
+  {% if items %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Last Working Date</th>
+          <th>Notice Duration (Days)</th>
+          <th>Reason / Remarks</th>
+          <th>Status</th>
+          <th>Submitted On</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td class="col-name">{{ item.date }}</td>
+          <td>{{ item.duration_days }}</td>
+          <td class="text-muted">{{ item.reason }}</td>
+          <td>{% if item.status=='Approved' %}<span class="badge badge-green">Approved</span>{% elif
+            item.status=='Rejected' %}<span class="badge badge-red">Rejected</span>{% elif
+            item.status=='SupervisorApproved' %}<span class="badge badge-blue">Supervisor Approved</span>{% else %}<span
+              class="badge badge-amber">Pending</span>{% endif %}</td>
+          <td class="text-muted">{{ (item.created_at.strftime('%Y-%m-%d') if item.created_at else '') }}</td>
+          <td>
+            <button class="btn btn-secondary btn-sm" data-req='{{ item|tojson|safe }}'
+              onclick='viewRequestGlobalDetails("resignation", JSON.parse(this.getAttribute("data-req")))'>View</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+    </svg>
+    <p>No resignation requests yet.</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Submit Resignation Modal -->
+<div class="modal-overlay" id="resignationModal">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header">
+      <span class="modal-title">Submit Resignation</span>
+      <button class="modal-close" type="button" onclick="closeModal('resignationModal')">✕</button>
+    </div>
+    <form method="post" action="{{ url_for('employee_resignation_new') }}">
+      <div class="form-grid" style="grid-template-columns: 1fr; gap: 16px;">
+        <div class="form-group">
+          <label class="form-label">Subject</label>
+          <input type="text" name="subject" class="form-control" placeholder="e.g. Resignation " required>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div class="form-group">
+            <label class="form-label">Last Working Date</label>
+            <input type="date" name="date" id="resignationDate" class="form-control" required readonly
+              style="background:var(--bg-3);cursor:not-allowed">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Notice Duration (Days)</label>
+            <input type="number" id="noticeDuration" class="form-control" min="1" value="60" readonly
+              style="background:var(--bg-3);cursor:not-allowed">
+            <input type="hidden" name="duration" id="noticeDurationHidden" value="60">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Resignation Letter / Remarks</label>
+          <textarea name="content" class="form-control" rows="8" placeholder="Dear Management,
+Please accept this as formal notification that I am resigning from my position..." required></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline"
+          style="background-color: transparent; border: 1px solid var(--border-color); color: var(--text-primary);"
+          onclick="closeModal('resignationModal')">Cancel</button>
+        <button type="submit" class="btn" style="background-color: #ef4444; color: white;">Submit Resignation</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function getMinResignationDate() {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    // Standard notice period is 60 days
+    const minDay = new Date(today.getTime() + (60 * 24 * 60 * 60 * 1000));
+    const year = minDay.getFullYear();
+    const month = String(minDay.getMonth() + 1).padStart(2, '0');
+    const day = String(minDay.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  function updateNoticeDurationByDate() {
+    const dateInput = document.getElementById('resignationDate');
+    const durationInput = document.getElementById('noticeDuration');
+    if (!dateInput || !durationInput || !dateInput.value) return;
+
+    const selectedDate = new Date(dateInput.value);
+    selectedDate.setHours(0, 0, 0, 0);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const diffTime = selectedDate.getTime() - today.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    durationInput.value = diffDays;
+    document.getElementById('noticeDurationHidden').value = diffDays;
+  }
+
+  // Initial setup when modal opens
+  const baseOpenModal = window.openModal;
+  window.openModal = function (id) {
+    if (id === 'resignationModal') {
+      const dateInput = document.getElementById('resignationDate');
+      const minDate = getMinResignationDate();
+      if (dateInput) {
+        dateInput.min = minDate;
+        // Default to the min date if empty
+        if (!dateInput.value) {
+          dateInput.value = minDate;
+          updateNoticeDurationByDate();
+        }
+      }
+    }
+    if (typeof baseOpenModal === 'function') {
+      baseOpenModal(id);
+    }
+  };
+</script>
+{% endblock %}

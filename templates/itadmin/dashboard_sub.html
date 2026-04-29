@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% block title %}User Management Dashboard{% endblock %}
+
+{% block sub_nav_tabs %}
+<div class="tab-bar">
+  <div class="container">
+    <a href="{{ url_for('it_dashboard') }}" class="tab-item active">Dashboard</a>
+    <a href="{{ url_for('it_employees') }}" class="tab-item">Employee Management</a>
+    <a href="{{ url_for('it_cab_dashboard') }}" class="tab-item">Cab Dashboard</a>
+  </div>
+</div>
+{% endblock sub_nav_tabs %}
+
+{% block content %}
+<!-- Resilient Chart.js Loading -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" onerror="loadFallback()"></script>
+<script>
+function loadFallback() {
+    console.log("JSDelivr failed, trying Cloudflare...");
+    var script = document.createElement('script');
+    script.src = "https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js";
+    script.onerror = function() {
+        console.log("Cloudflare failed, trying Unpkg...");
+        var script2 = document.createElement('script');
+        script2.src = "https://unpkg.com/chart.js@4.4.1/dist/chart.umd.js";
+        document.head.appendChild(script2);
+    };
+    document.head.appendChild(script);
+}
+</script>
+
+<div class="report-layout" style="display: flex; gap: 24px;">
+  <!-- Left Sidebar: Filters -->
+  <div class="report-sidebar" style="width: 300px; flex-shrink: 0;">
+    <div class="data-card">
+      <div class="data-card-header">
+        <span class="data-card-title">Filter Dashboard</span>
+      </div>
+      <form method="POST" action="{{ url_for('it_dashboard') }}" style="padding: 20px;">
+        <div class="form-group" style="margin-bottom:15px">
+          <label class="form-label">Department</label>
+          <select name="department" id="department-filter" class="form-control" onchange="filterSupervisors()">
+            <option value="">All Departments</option>
+            {% for d in departments %}
+            <option value="{{ d }}" {% if filters.department == d %}selected{% endif %}>{{ d }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:15px">
+          <label class="form-label">Supervisor</label>
+          <select name="supervisor" id="supervisor-filter" class="form-control">
+            <option value="">All Supervisors</option>
+            {% for s in supervisors %}
+            <option value="{{ s.id }}" data-dept="{{ s.department }}" {% if filters.supervisor == s.id %}selected{% endif %}>{{ s.name }} ({{ s.id }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 20px;">
+          <button type="submit" class="btn btn-primary w-full">Apply Filters</button>
+          <a href="{{ url_for('it_dashboard') }}" class="btn btn-secondary w-full" style="text-align: center;">Reset</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Right Side: Dashboard Content -->
+  <div class="report-main" style="flex-grow: 1; min-width: 0;">
+    <div class="stat-row" style="margin-bottom: 24px;">
+      <div class="stat-card blue">
+        <div class="stat-header">
+          <div class="stat-icon-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          </div>
+          <div class="stat-label">Total Employees</div>
+        </div>
+        <div class="stat-value">{{ stats.total_employees }}</div>
+        <div class="stat-meta">[Active personnel]</div>
+      </div>
+
+      <div class="stat-card orange">
+        <div class="stat-header">
+          <div class="stat-icon-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          </div>
+          <div class="stat-label">Request Queue</div>
+        </div>
+        <div class="stat-value">{{ stats.pending_hr }}</div>
+        <div class="stat-meta">[Requires approval]</div>
+      </div>
+
+      <div class="stat-card green">
+        <div class="stat-header">
+          <div class="stat-icon-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+          </div>
+          <div class="stat-label">Document Queue</div>
+        </div>
+        <div class="stat-value">{{ stats.pending_docs }}</div>
+        <div class="stat-meta">[Awaiting review]</div>
+      </div>
+    </div>
+
+    <div class="data-card" style="padding:24px; margin-bottom:24px">
+        <h3 style="margin-top:0; margin-bottom:20px; font-size:16px; color:var(--text-primary); font-weight:600">Employee Joining vs Resignation (Last 12 Months)</h3>
+        <div style="height:300px; width:100%" id="joinsResContainer">
+            <canvas id="joinsResChart"></canvas>
+        </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap:24px; margin-bottom:24px">
+        <div class="data-card" style="padding:24px">
+            <h3 style="margin-top:0; margin-bottom:20px; font-size:16px; color:var(--text-primary); font-weight:600">Monthly Leave Requests</h3>
+            <div style="height:250px; width:100%" id="leaveMonthlyContainer">
+                <canvas id="leaveMonthlyChart"></canvas>
+            </div>
+        </div>
+        <div class="data-card" style="padding:24px">
+            <h3 style="margin-top:0; margin-bottom:20px; font-size:16px; color:var(--text-primary); font-weight:600">Leave Type Distribution</h3>
+            <div style="height:250px; width:100%; display:flex; justify-content:center" id="leaveTypeContainer">
+                <canvas id="leaveTypeChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const months = {{ chart_data.months|tojson }};
+    const joins = {{ chart_data.joins|tojson }};
+    const resignations = {{ chart_data.resignations|tojson }};
+    const leaveTypes = {{ chart_data.leave_types|tojson }};
+    const leaveMonthly = {{ chart_data.leave_monthly|tojson }};
+
+    if (typeof Chart === 'undefined') {
+        document.querySelectorAll('canvas').forEach(c => c.parentElement.innerHTML = '<div style="padding:40px; text-align:center; color:var(--text-muted)">Charts unavailable (Offline/Blocked). See summary table below.</div>');
+        return;
+    }
+
+    try {
+        const ctx1 = document.getElementById('joinsResChart').getContext('2d');
+        new Chart(ctx1, {
+            type: 'line',
+            data: {
+                labels: months,
+                datasets: [
+                    { label: 'Joins', data: joins, borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.1)', borderWidth: 2, tension: 0.3, fill: true },
+                    { label: 'Resignations', data: resignations, borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.1)', borderWidth: 2, tension: 0.3, fill: true }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } }, scales: { y: { beginAtZero: true }, x: { grid: { display: false } } } }
+        });
+    } catch (e) { console.error(e); }
+
+    try {
+        const ctx2 = document.getElementById('leaveMonthlyChart').getContext('2d');
+        new Chart(ctx2, {
+            type: 'bar',
+            data: {
+                labels: months,
+                datasets: [{ label: 'Leaves', data: leaveMonthly, backgroundColor: 'rgba(59, 130, 246, 0.6)', borderRadius: 4 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true }, x: { grid: { display: false } } } }
+        });
+    } catch (e) { console.error(e); }
+
+    try {
+        if (Object.keys(leaveTypes).length > 0) {
+            const ctx3 = document.getElementById('leaveTypeChart').getContext('2d');
+            new Chart(ctx3, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(leaveTypes),
+                    datasets: [{
+                        data: Object.values(leaveTypes),
+                        backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#ec4899', '#64748b'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } }, cutout: '65%' }
+            });
+        }
+    } catch (e) { console.error(e); }
+});
+</script>
+<script>
+let allSups = [];
+function initFilters() {
+    const supSelect = document.getElementById('supervisor-filter');
+    if (supSelect) {
+        allSups = Array.from(supSelect.options).map(opt => ({
+            value: opt.value,
+            text: opt.innerText,
+            dept: opt.getAttribute('data-dept')
+        }));
+        filterSupervisors(true);
+    }
+}
+function filterSupervisors(isInitial = false) {
+    const dept = document.getElementById('department-filter').value;
+    const supSelect = document.getElementById('supervisor-filter');
+    if (!supSelect) return;
+    const currentValue = supSelect.value;
+    supSelect.innerHTML = '';
+    let valueToSet = isInitial ? currentValue : '';
+    allSups.forEach(sup => {
+        if (sup.value === '' || dept === '' || sup.dept === dept) {
+            const opt = document.createElement('option');
+            opt.value = sup.value;
+            opt.innerText = sup.text;
+            if (sup.dept) opt.setAttribute('data-dept', sup.dept);
+            if (sup.value === valueToSet) opt.selected = true;
+            supSelect.appendChild(opt);
+        }
+    });
+    if (supSelect.value === '' && valueToSet !== '') {
+        supSelect.value = '';
+    }
+}
+document.addEventListener('DOMContentLoaded', initFilters);
+</script>
+{% endblock %}

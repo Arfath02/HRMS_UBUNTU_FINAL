@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}Leave{% endblock %}
+{% block content %}
+<div class="data-card">
+  <div class="data-card-header">
+    <span class="data-card-title">Leave Requests</span>
+    <button class="btn btn-primary btn-sm" onclick="openModal('leaveModal')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </svg> New Request
+    </button>
+  </div>
+  {% if items %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Leave Type</th>
+          <th>From Date</th>
+          <th>To Date</th>
+          <th>Days</th>
+          <th>Status</th>
+          <th>Remarks</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td class="col-name">{{ item.type }}</td>
+          <td class="text-muted">{{ item.from_date }}</td>
+          <td class="text-muted">{{ item.to_date }}</td>
+          <td>{{ item.days }}</td>
+          <td>{% if item.status=='Approved' %}<span class="badge badge-green">Approved</span>{% elif
+            item.status=='Rejected' %}<span class="badge badge-red">Rejected</span>{% elif
+            item.status=='SupervisorApproved' %}<span class="badge badge-blue">Supervisor Approved</span>{% elif
+            item.status=='Cancelled' %}<span class="badge badge-gray">Cancelled</span>{% else %}<span
+              class="badge badge-amber">Pending</span>{% endif %}</td>
+          <td class="text-muted">{{ item.get('reason','—') }}</td>
+          <td>
+            <button class="btn btn-secondary btn-sm" data-req='{{ item|tojson|safe }}'
+              onclick='viewRequestGlobalDetails("leave", JSON.parse(this.getAttribute("data-req")))'>View</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+    </svg>
+    <p>No leave requests yet.</p>
+  </div>{% endif %}
+</div>
+<div class="modal-overlay" id="leaveModal">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header"><span class="modal-title">New Leave Request</span><button class="modal-close"
+        onclick="closeModal('leaveModal')">✕</button></div>
+    <form method="post" action="{{ url_for('employee_leave_new') }}" id="leaveForm">
+      <div class="form-grid form-grid-2" style="margin-bottom:12px">
+        <div class="form-group">
+          <label class="form-label">Leave Type</label>
+          <select name="type" id="leaveType" class="form-control" required onchange="updateMaxDays()">
+            <option value="">Select…</option>
+            <option value="Annual Leave">Annual Leave</option>
+            <option value="Sick Leave">Sick Leave</option>
+            <option value="Unpaid Leave">Unpaid Leave</option>
+            <option value="Emergency Leave">Emergency Leave</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Selected Days (Limit: <span id="maxDaysDisplay">—</span>)</label>
+          <input type="number" id="days" name="days" class="form-control" min="1" value="1" required readonly
+            style="background:var(--bg-3);cursor:not-allowed">
+        </div>
+        <div class="form-group"><label class="form-label">From Date</label><input type="date" id="from_date"
+            name="from_date" class="form-control" required onchange="calcDays()"></div>
+        <div class="form-group"><label class="form-label">To Date</label><input type="date" id="to_date" name="to_date"
+            class="form-control" required onchange="calcDays()"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Reason</label><textarea name="reason" class="form-control"
+          rows="3" required placeholder="Brief explanation…"></textarea></div>
+      
+      <!-- Split Leave Message -->
+      <div id="splitMsgGroup" style="display:none; margin-top:12px">
+        <div style="background:rgba(59,130,246,0.1); color:var(--accent); padding:10px 14px; border-radius:var(--radius-sm); font-size:12px; display:flex; align-items:center; gap:8px; border:1px solid rgba(59,130,246,0.2)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px; height:16px"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+          <span id="splitMsg"></span>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary"
+          onclick="closeModal('leaveModal')">Cancel</button><button type="submit"
+          class="btn btn-primary">Submit</button></div>
+    </form>
+  </div>
+</div>
+
+<script>
+  const BALANCES = {
+    "Annual Leave": parseFloat("{{ stats.annual_available or 0 }}"),
+    "Sick Leave": parseFloat("{{ stats.sick_available or 0 }}")
+  };
+
+  function updateMaxDays() {
+    const type = document.getElementById('leaveType').value;
+    const display = document.getElementById('maxDaysDisplay');
+    if (type === "Unpaid Leave") {
+      display.innerText = "No Limit";
+    } else if (BALANCES[type] !== undefined) {
+      display.innerText = BALANCES[type] + " days";
+    } else {
+      display.innerText = "—";
+    }
+    calcDays();
+  }
+
+  function calcDays() {
+    const f = document.getElementById('from_date');
+    const t = document.getElementById('to_date');
+    const d = document.getElementById('days');
+    const type = document.getElementById('leaveType').value;
+
+    if (f.value && t.value) {
+      const d1 = new Date(f.value);
+      const d2 = new Date(t.value);
+
+      if (d1 > d2) {
+        t.setCustomValidity("To Date must be on or after From Date");
+        d.value = 0;
+        document.getElementById('splitMsgGroup').style.display = 'none';
+      } else {
+        // Calculate days excluding Fridays
+        let count = 0;
+        let curr = new Date(d1);
+        while (curr <= d2) {
+            if (curr.getDay() !== 5) { // 5 is Friday in JS
+                count++;
+            }
+            curr.setDate(curr.getDate() + 1);
+        }
+        
+        d.value = count;
+        t.setCustomValidity("");
+        
+        const msgGroup = document.getElementById('splitMsgGroup');
+        const msgText = document.getElementById('splitMsg');
+        
+        if (type === "Annual Leave" && BALANCES[type] !== undefined) {
+          const avail = BALANCES[type];
+          if (count > avail) {
+            const unpaid = count - avail;
+            msgText.innerText = `Split Leave: ${avail} days Annual + ${unpaid} days Unpaid. Total: ${count} days.`;
+            msgGroup.style.display = 'block';
+          } else {
+            msgGroup.style.display = 'none';
+          }
+        } else if (type === "Sick Leave" && BALANCES[type] !== undefined) {
+          const avail = BALANCES[type];
+          if (count > avail) {
+            t.setCustomValidity(`Insufficient Sick Leave balance (Available: ${avail} days)`);
+            msgGroup.style.display = 'none';
+          } else {
+            msgGroup.style.display = 'none';
+          }
+        } else {
+          msgGroup.style.display = 'none';
+        }
+      }
+    }
+  }
+
+  // Restrict past dates to today or future
+  document.addEventListener('DOMContentLoaded', () => {
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('from_date').min = today;
+    document.getElementById('to_date').min = today;
+  });
+</script>
+{% endblock %}

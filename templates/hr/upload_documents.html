@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Upload Documents{% endblock %}
+{% block extra_head %}
+{% endblock %}
+{% block content %}
+
+<div class="upload-docs-layout">
+  <div class="info-card" style="margin-bottom:0">
+    <div class="info-card-header"><span class="info-card-title">Upload Document for Employee</span></div>
+    <form method="post" action="{{ url_for('hr_documents_upload_submit') }}" enctype="multipart/form-data">
+      <div class="form-group" style="margin-bottom:12px">
+        <label class="form-label">Employee</label>
+        <input list="doc-employee-list" name="employee_id" class="form-control" placeholder="Type name or ID to search..." required>
+        <datalist id="doc-employee-list">
+          {% for u in users %}
+          <option value="{{ u.id }}">{{ u.name }} ({{ u.id }})</option>
+          {% endfor %}
+        </datalist>
+      </div>
+      <div class="form-group" id="doc_name_group" style="margin-bottom:12px; display:none">
+        <label class="form-label">Document Name</label>
+        <input type="text" name="name" id="doc_name_input" class="form-control" placeholder="e.g. Employment Contract"
+          required>
+      </div>
+      <div class="form-group" style="margin-bottom:12px">
+        <label class="form-label">Document Type</label>
+        <select name="type" id="doc_type_select" class="form-control" required onchange="toggleDocName()">
+          <option value="">Select type…</option>
+          <option>Passport</option>
+          <option>Visa</option>
+          <option>Employment Contract</option>
+          <option>Certificate</option>
+          <option>Medical Report</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div id="doc_details_container"></div>
+      <div class="form-group" style="margin-bottom:12px"><label class="form-label">Status</label>
+        <select name="status" class="form-control">
+          <option value="Approved">Approved (direct to permanent storage)</option>
+          <option value="Pending">Pending (requires HR approval)</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:16px">
+        <label class="form-label">File</label>
+        <input type="file" name="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png" required
+          onchange="validateFileSize(this)">
+        <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">Allowed: PDF, JPG, PNG (Max 3MB)</div>
+      </div>
+      <button type="submit" class="btn btn-primary w-full">Upload Document</button>
+    </form>
+  </div>
+
+  <div class="data-card" style="margin-bottom:0">
+    <div class="data-card-header"><span class="data-card-title">All Documents</span></div>
+    {% if docs %}
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Employee</th>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Date</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>{% for doc in docs %}<tr>
+            <td class="col-id">{{ doc.employee_id }}</td>
+            <td style="font-weight:500;color:var(--text-primary)">
+              {{ doc.name }}
+              {% if doc.doc_number %}
+              <div style="font-size:11px;color:var(--text-secondary)">
+                #{{ doc.doc_number }}{% if doc.nationality %}, {{ doc.nationality }}{% endif %}{% if doc.passport_type
+                %} ({{ doc.passport_type }}){% endif %}{% if doc.visa_type %}, {{ doc.visa_type }}{% endif %}{% if
+                doc.country %} - {{ doc.country }}{% endif %}
+              </div>
+              {% endif %}
+              {% if doc.expiry_date %}<div style="font-size:11px;color:var(--accent-primary)">Expires: {{
+                doc.expiry_date }}</div>{% endif %}
+            </td>
+            <td style="color:var(--text-secondary)">{{ doc.type }}</td>
+            <td class="text-muted">{{ doc.upload_date }}</td>
+            <td>{% if doc.status=='Approved' %}<span class="badge badge-green">Approved</span>{% elif
+              doc.status=='Rejected' %}<span class="badge badge-red">Rejected</span>{% elif
+              doc.status=='SupervisorApproved' %}<span class="badge badge-blue">Sup. Approved</span>{% else %}<span
+                class="badge badge-amber">Pending</span>{% endif %}</td>
+            <td><a href="{{ url_for('view_document', doc_id=str(doc._id)) }}" target="_blank"
+                class="btn btn-secondary btn-sm">View</a></td>
+          </tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    {% else %}<div class="empty-state">
+      <p>No documents yet.</p>
+    </div>{% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function toggleDocName() {
+    const typeSelect = document.getElementById('doc_type_select');
+    const nameGroup = document.getElementById('doc_name_group');
+    const nameInput = document.getElementById('doc_name_input');
+    const detailsContainer = document.getElementById('doc_details_container');
+
+    // Reset details
+    detailsContainer.innerHTML = '';
+
+    if (typeSelect.value === 'Other') {
+      nameGroup.style.display = 'block';
+      nameInput.value = '';
+      nameInput.placeholder = 'e.g. Passport Copy';
+      nameInput.focus();
+    } else {
+      nameGroup.style.display = 'none';
+      nameInput.value = typeSelect.value;
+
+      // Add specific fields
+      if (typeSelect.value === 'Passport') {
+        addDetailField('Passport Number', 'doc_number', 'text', 'e.g. L1234567');
+        addDetailField('Nationality', 'nationality', 'text', 'e.g. Indian');
+        addDetailSelect('Passport Type', 'passport_type', ['Ordinary', 'Official', 'Diplomatic']);
+        addDetailField('Date of Issue', 'issue_date', 'date', '');
+        addDetailField('Expiry Date', 'expiry_date', 'date', '');
+      } else if (typeSelect.value === 'Visa' || typeSelect.value === 'Visa Document') {
+        addDetailField('Visa Number', 'doc_number', 'text', 'e.g. 101/2023/12345');
+        addDetailSelect('Visa Type', 'visa_type', ['Residency', 'Work', 'Visit', 'Business']);
+        addDetailField('Country', 'country', 'text', 'e.g. United Arab Emirates');
+        addDetailField('Date of Issue', 'issue_date', 'date', '');
+        addDetailField('Expiry Date', 'expiry_date', 'date', '');
+      } else if (typeSelect.value === 'ID Proof') {
+        addDetailField('ID Number', 'doc_number', 'text', 'e.g. 784-1234-1234567-1');
+      }
+    }
+  }
+
+  function addDetailField(label, name, type, placeholder) {
+    const container = document.getElementById('doc_details_container');
+    const div = document.createElement('div');
+    div.className = 'form-group';
+    div.style.marginBottom = '12px';
+    div.innerHTML = `
+        <label class="form-label">${label}</label>
+        <input type="${type}" name="${name}" class="form-control" placeholder="${placeholder}" required>
+    `;
+    container.appendChild(div);
+  }
+
+  function addDetailSelect(label, name, options) {
+    const container = document.getElementById('doc_details_container');
+    const div = document.createElement('div');
+    div.className = 'form-group';
+    div.style.marginBottom = '12px';
+    let optionsHtml = options.map(o => `<option>${o}</option>`).join('');
+    div.innerHTML = `
+        <label class="form-label">${label}</label>
+        <select name="${name}" class="form-control" required>
+            ${optionsHtml}
+        </select>
+    `;
+    container.appendChild(div);
+  }
+
+  function validateFileSize(input) {
+    const file = input.files[0];
+    if (file) {
+      const sizeInMb = file.size / (1024 * 1024);
+      if (sizeInMb > 3) {
+        alert('File size exceeds the 3MB limit. Please choose a smaller file.');
+        input.value = '';
+      }
+    }
+  }
+
+  // Initial check on page load
+  document.addEventListener('DOMContentLoaded', () => {
+    toggleDocName();
+  });
+</script>
+{% endblock %}

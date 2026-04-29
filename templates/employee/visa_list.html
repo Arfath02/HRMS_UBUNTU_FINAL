@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Visa & Permits{% endblock %}
+{% block content %}
+<div class="data-card">
+  <div class="data-card-header"><span class="data-card-title">Visa & Permit Applications</span>
+    <button class="btn btn-primary btn-sm" onclick="openModal('visaModal')"><svg viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="2">
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </svg> Add Application</button>
+  </div>
+  {% if items %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Country</th>
+          <th>Submitted</th>
+          <th>Status</th>
+          <th>Reason</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}<tr>
+          <td class="col-name">{{ item.type }}</td>
+          <td>{{ item.country }}</td>
+          <td class="text-muted">{{ item.created_at.strftime('%Y-%m-%d') if item.created_at else '—' }}</td>
+          <td>{% if item.status=='Approved' %}<span class="badge badge-green">Approved</span>{% elif
+            item.status=='Rejected' %}<span class="badge badge-red">Rejected</span>{% elif
+            item.status=='SupervisorApproved' %}<span class="badge badge-blue">Supervisor Approved</span>{% elif
+            item.status=='Cancelled' %}<span class="badge badge-gray">Cancelled</span>{% else %}<span
+              class="badge badge-amber">Pending</span>{% endif %}</td>
+          <td class="text-muted">{{ item.get('reason','—') }}</td>
+        </tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <line x1="2" y1="10" x2="22" y2="10" />
+    </svg>
+    <p>No visa applications yet.</p>
+  </div>{% endif %}
+</div>
+<div class="modal-overlay" id="visaModal">
+  <div class="modal">
+    <div class="modal-header"><span class="modal-title">New Visa Application</span><button class="modal-close"
+        onclick="closeModal('visaModal')">✕</button></div>
+    <form method="post" action="{{ url_for('employee_visa_new') }}" enctype="multipart/form-data">
+      <div class="form-group" style="margin-bottom:12px">
+        <label class="form-label">Document Type</label>
+        <select name="type" id="visa_type_select" class="form-control" required onchange="toggleVisaDetails()">
+          <option value="">Select…</option>
+          <option>Passport</option>
+          <option>Work Permit</option>
+        </select>
+      </div>
+      <div id="visa_details_container"></div>
+      <!-- <div class="form-group" style="margin-bottom:12px" id="reason_group">
+        <label class="form-label">Reason</label>
+        <textarea name="reason" class="form-control" rows="3"></textarea>
+      </div> -->
+      <!-- <div class="form-group" style="margin-bottom:16px">
+        <label class="form-label">File</label>
+        <input type="file" name="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
+        <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">Allowed: PDF, JPG, PNG (Max 3MB)</div>
+      </div> -->
+      <div class="modal-footer"><button type="button" class="btn btn-secondary"
+          onclick="closeModal('visaModal')">Cancel</button><button type="submit" class="btn btn-primary">Submit</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function toggleVisaDetails() {
+    const typeSelect = document.getElementById('visa_type_select');
+    const detailsContainer = document.getElementById('visa_details_container');
+
+    // Reset details
+    detailsContainer.innerHTML = '';
+
+    if (typeSelect.value === 'Passport') {
+      addDetailField('Passport Number', 'doc_number', 'text', 'e.g. L1234567');
+      addDetailField('Nationality', 'nationality', 'text', 'e.g. Indian');
+      // addDetailSelect('Passport Type', 'passport_type', ['Ordinary', 'Official', 'Diplomatic']);
+      addDetailField('Date of Issue', 'issue_date', 'date', '');
+      addDetailField('Expiry Date', 'expiry_date', 'date', '');
+    } else if (typeSelect.value === 'Work Permit') {
+      addDetailField(typeSelect.value + ' Number', 'doc_number', 'text', 'e.g. 101/2023/12345');
+      // addDetailSelect(typeSelect.value + ' Type', 'visa_type', ['Work']);
+      // addDetailField('Country', 'country', 'text', 'e.g. United Arab Emirates');
+      addDetailField('Work Permit Issue Date', 'issue_date', 'date', '');
+      addDetailField('Work Permit Expiry Date', 'expiry_date', 'date', '');
+      addDetailField('Labour Card Number', 'labour_card_number', 'text', 'e.g. 1234567');
+      addDetailField('Labour Card Issue Date', 'labour_card_issue_date', 'date', '');
+      addDetailField('Labour Card Expiry Date', 'labour_card_expiry_date', 'date', '');
+    }
+  }
+
+  function addDetailField(label, name, type, placeholder) {
+    const container = document.getElementById('visa_details_container');
+    const div = document.createElement('div');
+    div.className = 'form-group';
+    div.style.marginBottom = '12px';
+    div.innerHTML = `
+          <label class="form-label">${label}</label>
+          <input type="${type}" name="${name}" class="form-control" placeholder="${placeholder}" required>
+      `;
+    container.appendChild(div);
+  }
+
+  function addDetailSelect(label, name, options) {
+    const container = document.getElementById('visa_details_container');
+    const div = document.createElement('div');
+    div.className = 'form-group';
+    div.style.marginBottom = '12px';
+    let optionsHtml = options.map(o => `<option>${o}</option>`).join('');
+    div.innerHTML = `
+          <label class="form-label">${label}</label>
+          <select name="${name}" class="form-control" required>
+              ${optionsHtml}
+          </select>
+      `;
+    container.appendChild(div);
+  }
+
+  // Reset form when modal opens
+  const originalOpenModalVisa = window.openModal;
+  window.openModal = function (id) {
+    if (id === 'visaModal') {
+      const form = document.querySelector('#visaModal form');
+      if (form) {
+        form.reset();
+        toggleVisaDetails();
+      }
+    }
+    originalOpenModalVisa(id);
+  };
+</script>
+{% endblock %}

@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Document Approvals{% endblock %}
+{% block content %}
+
+<div class="data-card" style="margin-bottom:16px">
+  <div class="data-card-header">
+    <span class="data-card-title">Pending Document Approvals</span>
+  </div>
+  {% if items %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>Document Name</th>
+          <th>Type</th>
+          <th>Submitted</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td class="col-id">{{ item.employee_id }}</td>
+          <td>
+            <div style="display:flex; align-items:center; gap:8px">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px; height:16px; color:var(--primary)">
+                <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path>
+                <polyline points="13 2 13 9 20 9"></polyline>
+              </svg>
+              <span style="font-weight:600; color:var(--text-primary)">{{ item.file_name }}</span>
+            </div>
+          </td>
+          <td><span class="badge badge-gray">{{ item.document_type }}</span></td>
+          <td class="text-muted">{{ item.created_at.strftime('%Y-%m-%d') if item.created_at else '—' }}</td>
+          <td>
+            <div style="display:flex; gap:8px; align-items:center">
+              <form method="post" action="{{ url_for('hr_approve', req_type='documents', rid=str(item._id)) }}">
+                <button type="submit" class="btn btn-success btn-sm">Approve</button>
+              </form>
+              <button class="btn btn-danger btn-sm" onclick="toggleReject('rej-{{ loop.index }}')">Reject</button>
+              <a href="{{ url_for('view_document', doc_id=str(item._id)) }}" target="_blank" class="btn btn-secondary btn-sm" style="display:inline-flex; align-items:center; gap:4px">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                </svg>
+                View
+              </a>
+            </div>
+            <div id="rej-{{ loop.index }}" class="inline-reject">
+              <form method="post" action="{{ url_for('hr_reject', req_type='documents', rid=str(item._id)) }}" style="display:flex; gap:6px; width:100%">
+                <input type="text" name="rejection_reason" class="form-control" placeholder="Rejection reason…" style="font-size:12px">
+                <button type="submit" class="btn btn-danger btn-sm">Confirm</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p>No documents pending HR approval.</p>
+  </div>
+  {% endif %}
+</div>
+
+{% if history %}
+<div class="data-card">
+  <div class="data-card-header"><span class="data-card-title">Approval History</span></div>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>Document</th>
+          <th>Status</th>
+          <th>Date</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in history %}
+        <tr>
+          <td class="col-id">{{ item.employee_id }}</td>
+          <td>{{ item.file_name }}</td>
+          <td>
+            {% if item.status == 'Approved' %}
+            <span class="badge badge-green">Approved</span>
+            {% elif item.status == 'Rejected' %}
+            <span class="badge badge-red">Rejected</span>
+            {% else %}
+            <span class="badge badge-gray">{{ item.status }}</span>
+            {% endif %}
+          </td>
+          <td class="text-muted">{{ item.created_at.strftime('%Y-%m-%d') if item.created_at else '—' }}</td>
+          <td>
+            <a href="{{ url_for('view_document', doc_id=str(item._id)) }}" target="_blank" class="btn btn-secondary btn-sm" style="display:inline-flex; align-items:center; gap:4px">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+              </svg>
+              View
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

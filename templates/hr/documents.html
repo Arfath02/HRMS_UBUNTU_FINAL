@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Document Review{% endblock %}
+{% block content %}
+
+<div class="data-card">
+  <div class="data-card-header">
+    <span class="data-card-title">Employee Documents — Approval Queue</span>
+  </div>
+  {% if docs %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Employee</th><th>Document Name</th><th>Type</th><th>Upload Date</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for doc in docs %}
+        <tr>
+          <td class="col-id">{{ doc.employee_id }}</td>
+          <td style="font-weight:500;color:var(--text-primary)">
+            {{ doc.name }}
+            {% if doc.doc_number %}
+              <div style="font-size:11px;color:var(--text-secondary)">
+                #{{ doc.doc_number }}{% if doc.nationality %}, {{ doc.nationality }}{% endif %}{% if doc.passport_type %} ({{ doc.passport_type }}){% endif %}{% if doc.visa_type %}, {{ doc.visa_type }}{% endif %}{% if doc.country %} - {{ doc.country }}{% endif %}
+              </div>
+            {% endif %}
+            {% if doc.expiry_date %}<div style="font-size:11px;color:var(--accent-primary)">Expires: {{ doc.expiry_date }}</div>{% endif %}
+          </td>
+          <td style="color:var(--text-secondary)">{{ doc.type }}</td>
+          <td class="text-muted">{{ doc.upload_date }}</td>
+          <td>{% if doc.status=='SupervisorApproved' %}<span class="badge badge-blue">Supervisor Approved</span>{% else %}<span class="badge badge-amber">Pending</span>{% endif %}</td>
+          <td>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <form method="post" action="{{ url_for('hr_documents_action', action='approve', doc_id=str(doc._id)) }}" style="display:flex;align-items:center">
+                <button type="submit" class="btn btn-success btn-sm" style="height:32px">Approve</button>
+              </form>
+              <button class="btn btn-danger btn-sm" style="height:32px" onclick="toggleReject('docrej-{{ loop.index }}')">Reject</button>
+              <a href="{{ url_for('view_document', doc_id=str(doc._id)) }}" target="_blank" class="btn btn-secondary btn-sm" style="height:32px;display:inline-flex;align-items:center">View</a>
+            </div>
+            <div id="docrej-{{ loop.index }}" class="inline-reject">
+              <form method="post" action="{{ url_for('hr_documents_action', action='reject', doc_id=str(doc._id)) }}" style="display:flex;gap:6px;width:100%">
+                <input type="text" name="rejection_reason" class="form-control" placeholder="Rejection reason…" style="font-size:12px;padding:5px 10px">
+                <button type="submit" class="btn btn-danger btn-sm">Confirm</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    <p>No documents pending review.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
